@@ -561,11 +561,13 @@ jobs:
           # Paquetes que kpkg debe dar por instalados (ya vienen en este rootfs).
           # Se incluyen tambien los nombres t64 (armhf y Debian/Ubuntu recientes).
           mkdir -p "$ARCH_DIR/etc/kpkg"
-          printf '%s\n' \
-            libc6 libgcc-s1 coreutils \
-            libacl1 libselinux1 \ 
-            libacl1t64 libselinux1t64 \
-            > "$ARCH_DIR/etc/kpkg/assume-installed"
+          #printf '%s\n' \
+          #  libc6 libgcc-s1 coreutils \
+          #  libacl1 libselinux1 \ 
+          #  libacl1t64 libselinux1t64 \
+          #  > "$ARCH_DIR/etc/kpkg/assume-installed"
+
+          printf '%s\n' libc6 libgcc-s1 coreutils libacl1 libselinux1 libacl1t64 libselinux1t64 > "$ARCH_DIR/etc/kpkg/assume-installed"
 
 
           # vim-tiny vim-common \
