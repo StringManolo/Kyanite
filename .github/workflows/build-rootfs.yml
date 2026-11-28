@@ -271,7 +271,22 @@ jobs:
           rm -rf uutils-extra-tmp "$UUTILS_EXTRA_TAR"
           echo "uutils-extra symlinks: $(echo $UUTILS_EXTRA_APPLETS | tr '\n' ' ')"
 
+          # --------------------------------------------------------
+          # 7.1c Configure Kyanite default editor (kvi)
+          # --------------------------------------------------------
 
+          echo "Configuring kvi as the default editor..."
+
+          if [ ! -e "$ARCH_DIR/usr/bin/kvi" ]; then
+            echo "::error::kvi was not found in uutils-extra"
+            exit 1
+          fi
+
+          for name in vi vim ex view; do
+            ln -sfn kvi "$ARCH_DIR/usr/bin/$name"
+          done
+
+          echo "Default editor: kvi"
 
           # --------------------------------------------------------
           # 7.2 Shell entry point
@@ -344,25 +359,31 @@ jobs:
           cd deb_extract
 
           if [ "$DEBIAN_ARCH" = "amd64" ]; then
-            apt-get download libc6 libgcc-s1
+            # Legacy editor: vim-tiny (kept for possible rollback).
+            #apt-get download libc6 libgcc-s1
+            #apt-get download \
+            #  vim-tiny vim-common \
+            #  libacl1 libselinux1 libpcre2-8-0 libtinfo6 \
+            #  ncurses-base
             apt-get download \
-              vim-tiny vim-common \
-              libacl1 libselinux1 libpcre2-8-0 libtinfo6 \
-              ncurses-base
+              libacl1 libselinux1
           else
             A="$DEBIAN_ARCH"
             apt-get download "libc6:$A" "libgcc-s1:$A"
             apt-get download "gnu-coreutils:$A" || apt-get download "coreutils:$A"
-            apt-get download "vim-tiny:$A" "libpcre2-8-0:$A" "libtinfo6:$A"
+
+            # Legacy editor: vim-tiny (kept for possible rollback).
+            # apt-get download "vim-tiny:$A" "libpcre2-8-0:$A" "libtinfo6:$A"
+            
             # armhf pasó por la transicion t64: algunos paquetes cambian de nombre
             for lib in libacl1 libselinux1; do
               apt-get download "${lib}:$A" || apt-get download "${lib}t64:$A"
             done
             # Paquetes independientes de arquitectura: primero la forma :arch,
             # si no, el nombre simple.
-            for pkg in vim-common ncurses-base; do
-              apt-get download "$pkg:$A" || apt-get download "$pkg"
-            done
+ # Legacy Editor too   #for pkg in vim-common ncurses-base; do
+            #  apt-get download "$pkg:$A" || apt-get download "$pkg"
+            #done
           fi
 
           # --------------------------------------------------------
@@ -392,42 +413,46 @@ jobs:
           # 7.6b Install vi (vim-tiny) and the terminfo database
           # --------------------------------------------------------
 
-          echo "Installing vi (vim-tiny)..."
+          
+# Legacy Vim installation.
+          # Kept commented for possible rollback or replacement.
 
-          if [ ! -f usr/bin/vim.tiny ]; then
-            echo "ERROR: usr/bin/vim.tiny not found in vim-tiny"
-            exit 1
-          fi
+          #echo "Installing vi (vim-tiny)..."
 
-          install -D -m 0755 usr/bin/vim.tiny "../$ARCH_DIR/usr/bin/vim.tiny"
+          #if [ ! -f usr/bin/vim.tiny ]; then
+          #  echo "ERROR: usr/bin/vim.tiny not found in vim-tiny"
+          #  exit 1
+          #fi
+
+          #install -D -m 0755 usr/bin/vim.tiny "../$ARCH_DIR/usr/bin/vim.tiny"
 
           # Debian creates these through update-alternatives (a maintainer
           # script, which is never run here), so link them by hand.
-          for name in vi vim ex view; do
-            ln -sfn vim.tiny "../$ARCH_DIR/usr/bin/$name"
-          done
+          #for name in vi vim ex view; do
+          #  ln -sfn vim.tiny "../$ARCH_DIR/usr/bin/$name"
+          #done
 
           # Vim config/runtime files and the terminfo database (vim does not
           # start without a terminfo entry for $TERM).
-          for dir in etc/vim usr/share/vim lib/terminfo usr/share/terminfo etc/terminfo; do
-            if [ -d "$dir" ]; then
-              mkdir -p "../$ARCH_DIR/$(dirname "$dir")"
-              cp -a "$dir" "../$ARCH_DIR/$(dirname "$dir")/"
-            fi
-          done
+          #for dir in etc/vim usr/share/vim lib/terminfo usr/share/terminfo etc/terminfo; do
+          #  if [ -d "$dir" ]; then
+          #    mkdir -p "../$ARCH_DIR/$(dirname "$dir")"
+          #    cp -a "$dir" "../$ARCH_DIR/$(dirname "$dir")/"
+          #  fi
+          #done
 
-          if [ ! -d "../$ARCH_DIR/lib/terminfo" ] && [ ! -d "../$ARCH_DIR/usr/share/terminfo" ]; then
-            echo "ERROR: terminfo database not found (ncurses-base)"
-            exit 1
-          fi
+          #if [ ! -d "../$ARCH_DIR/lib/terminfo" ] && [ ! -d "../$ARCH_DIR/usr/share/terminfo" ]; then
+          #  echo "ERROR: terminfo database not found (ncurses-base)"
+          #  exit 1
+          #fi
 
           # --------------------------------------------------------
           # 7.6c Remove unnecessary Vim documentation
           # --------------------------------------------------------
 
-          echo "Removing unnecessary Vim documentation..."
+          #echo "Removing unnecessary Vim documentation..."
 
-          rm -rf "../$ARCH_DIR"/usr/share/vim/vim*/doc/*
+          #rm -rf "../$ARCH_DIR"/usr/share/vim/vim*/doc/*
 
 
           # --------------------------------------------------------
@@ -538,7 +563,8 @@ jobs:
           mkdir -p "$ARCH_DIR/etc/kpkg"
           printf '%s\n' \
             libc6 libgcc-s1 coreutils \
-            vim-tiny vim-common libacl1 libselinux1 libpcre2-8-0 libtinfo6 ncurses-base \
+# LEGACY    # vim-tiny vim-common \
+            libacl1 libselinux1 \  # LEGACY # libpcre2-8-0 libtinfo6 ncurses-base \
             libacl1t64 libselinux1t64 \
             > "$ARCH_DIR/etc/kpkg/assume-installed"
 

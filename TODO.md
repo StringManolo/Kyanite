@@ -31,7 +31,7 @@
 - ~~Add proot-distro install script in the repo~
 - ~~Add screenshot (generate from logo.txt,~~ try chafta)
 - Missing basics: ~~find, grep, which, wait~~, getconf, pthread?, ~~sed, file, command~~, nc
-- Basics are being made here: https://github.com/StringManolo/uutils-extra (IMPORTANT: Include them in the workflow to ship right arch into rootfs)
+- Basics are being made here: https://github.com/StringManolo/uutils-extra ~~(IMPORTANT: Include them in the workflow to ship right arch into rootfs)~~
 - Recycle bin
 - Fix KyaniteAndroid defaults to autoinstall and autostart the system by default in the first run (after apk install), to help non tech users.
 - System and normal, should be defaults in settings
@@ -48,21 +48,12 @@
 - ~~Add hints for missing commands~~
 - ~~Full KyaniteAndroid translation to the 4 supported languages)~~ 
 - Basic GUI for PC users of the Hardware image
-- Test all typical software (to check for missing hooks) Tested:
-  - npm
-  - python
-  - curl
-  - git
-  - gh
-- Pending:
-  - tor
-  - gcc, make and family
 
 ### Stability
 - ~~Test on Qemu~~
 - Test x86 (use proot on github actions to test??)
 - Test on udocker
-- Test on proot distro (pr to termux distros?)
+- ~~Test on proot distro (pr to termux distros?)~~ (Need docker versions on docker hub)
 - Test sh and env bash scripts (needs some thinking here about glue by default by allowing user to swap to bash, maybe a security warning with a list of options build into Kpkg)
 - /bin/sh points to the init directory. Any Debian package with #!/bin/sh would launch the init directory instead of a shell. That's why the MOTD runs its scripts with /bin/brush. A future solution is to have the init directory, if it's not PID 1, execute brush with the received arguments.
 - The workflow uses Ubuntu packages, not Debian. It runs on ubuntu-latest, and `apt-get download` downloads Ubuntu's glibc, but `kpkg` installs from Debian stable. If Debian stable has a newer version of glibc, there might be incompatibilities. The solution would be to build it inside a `debian:stable` container.
@@ -93,3 +84,86 @@
 - Sign the apk
 - Fix fastlane and apk to playstore (paid)
 - Apk to fdroid free
+
+
+
+### Packages tested
+- `apt`
+- `apt-get`
+- `dpkg`
+- `rc-service`
+- `journalctl`
+- `sudo`
+- `ls`
+- `cp`
+- `mv`
+- `rm`
+- `mkdir`
+- `touch`
+- `cat`
+- `grep`
+- `find`
+- `chmod`
+- `chown`
+- `ln`
+- `ps`
+- `kill`
+- `head`
+- `tail`
+- `less`
+- `sort`
+- `uniq`
+- `wc`
+- `cut`
+- `tr`
+- `sed`
+- `awk`
+- `tar`
+- `gzip`
+- `gunzip`
+- `xz`
+- `unxz`
+- `zip`
+- `unzip`
+- `curl`
+- `wget`
+- `file`
+- `uname`
+- `hostname`
+- `id`
+- `whoami`
+- `who`
+- `df`
+- `du`
+- `free`
+- `mount`
+- `umount`
+
+- `npm`
+- `python`
+- `curl`
+- `git`
+- `gh`
+
+> This packages have been tested and work. Most packages work out if the box, but some might need extra libraries, symlinks, depedencies or move some files around to wirj on Kyanite. This section is to cover them,  
+  
+> For you as a user, this means I already fixed them. If you found any package that is not working, please open an issue or reach to me (contact at https://github.com/stringmanolo). I will fix it and update Kyanite in less than 10 minutes, so with an apt update && apt upgrade && apt remove package_name && apt install package_name the package will work for you and everyone else. Thank you if you take your time to fix it.
+
+### Packages that need to be tested due to recent changes (owned by Kyanite)
+- `file`
+- `find`
+- `ps`
+- `sed`
+- `kvi` (Kyanite Vi)
+
+> This packages are in https://github.com/stringmanolo/uutils-extra developed and mantained by StringManolo to supply core functionality to Kyanite
+
+### Packages pending to test/fix
+  - `tor`
+  - `gcc, make and family`
+
+### Packages to valorate
+- Systemd / OpenRC
+
+### Acknowledges
+- If you help in any way, your name will be here ( if you want to :) )

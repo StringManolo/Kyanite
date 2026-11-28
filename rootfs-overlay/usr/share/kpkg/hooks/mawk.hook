@@ -1,0 +1,2 @@
+[post-install]
+symlink mawk usr/bin/awk
