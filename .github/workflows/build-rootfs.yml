@@ -360,7 +360,7 @@ jobs:
 
           if [ "$DEBIAN_ARCH" = "amd64" ]; then
             # Legacy editor: vim-tiny (kept for possible rollback).
-            #apt-get download libc6 libgcc-s1
+            apt-get download libc6 libgcc-s1
             #apt-get download \
             #  vim-tiny vim-common \
             #  libacl1 libselinux1 libpcre2-8-0 libtinfo6 \
@@ -381,7 +381,7 @@ jobs:
             done
             # Paquetes independientes de arquitectura: primero la forma :arch,
             # si no, el nombre simple.
- # Legacy Editor too   #for pkg in vim-common ncurses-base; do
+            # Legacy Editor too   #for pkg in vim-common ncurses-base; do
             #  apt-get download "$pkg:$A" || apt-get download "$pkg"
             #done
           fi
@@ -414,7 +414,7 @@ jobs:
           # --------------------------------------------------------
 
           
-# Legacy Vim installation.
+          # Legacy Vim installation.
           # Kept commented for possible rollback or replacement.
 
           #echo "Installing vi (vim-tiny)..."
@@ -563,10 +563,13 @@ jobs:
           mkdir -p "$ARCH_DIR/etc/kpkg"
           printf '%s\n' \
             libc6 libgcc-s1 coreutils \
-# LEGACY    # vim-tiny vim-common \
-            libacl1 libselinux1 \  # LEGACY # libpcre2-8-0 libtinfo6 ncurses-base \
+            libacl1 libselinux1 \ 
             libacl1t64 libselinux1t64 \
             > "$ARCH_DIR/etc/kpkg/assume-installed"
+
+
+          # vim-tiny vim-common \
+          # LEGACY # libpcre2-8-0 libtinfo6 ncurses-base \
 
           # --------------------------------------------------------
           # 7.11a Debian archive keyring (kpkg: firma de repositorios)
