@@ -104,5 +104,3 @@ Security is an important design goal. [SECURITY.md](SECURITY.md) (in English) de
 ## Contributing
 
 Kyanite is developed in the open. The [development guide](docs/development.md) explains how to build the project and where to start.
-
-<meta name="google-site-verification" content="PGc-oNmki6y2l5hjFH8MnJjm_BLfRvvvEcrFRkaWo2k" />
