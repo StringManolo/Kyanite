@@ -332,10 +332,10 @@ jobs:
           esac
 
           # --------------------------------------------------------
-          # 7.4 Download glibc runtime + vi (vim-tiny)
+          # 7.4 Download glibc runtime + PCRE2 (needed by libselinux)
           # --------------------------------------------------------
 
-          echo "Downloading glibc runtime and vi ($DEBIAN_ARCH)..."
+          echo "Downloading glibc runtime ($DEBIAN_ARCH)..."
 
           if [ "$DEBIAN_ARCH" != "amd64" ]; then
             sudo dpkg --add-architecture "$DEBIAN_ARCH"
@@ -366,14 +366,8 @@ jobs:
           PCRE2_PACKAGE=""
 
           if [ "$DEBIAN_ARCH" = "amd64" ]; then
-            # Legacy editor: vim-tiny (kept for possible rollback).
             apt-get download libc6 libgcc-s1
-            #apt-get download \
-            #  vim-tiny vim-common \
-            #  libacl1 libselinux1 libpcre2-8-0 libtinfo6 \
-            #  ncurses-base
-            apt-get download \
-              libacl1 libselinux1
+            apt-get download libacl1 libselinux1
             if apt-get download libpcre2-8-0; then
               PCRE2_PACKAGE=libpcre2-8-0
             elif apt-get download libpcre2-8-0t64; then
@@ -386,27 +380,17 @@ jobs:
             A="$DEBIAN_ARCH"
             apt-get download "libc6:$A" "libgcc-s1:$A"
             apt-get download "gnu-coreutils:$A" || apt-get download "coreutils:$A"
-
-            # Legacy editor: vim-tiny (kept for possible rollback).
-            # apt-get download "vim-tiny:$A" "libpcre2-8-0:$A" "libtinfo6:$A"
-            
-            # armhf pasó por la transicion t64: algunos paquetes cambian de nombre
             for lib in libacl1 libselinux1; do
               apt-get download "${lib}:$A" || apt-get download "${lib}t64:$A"
             done
-            if apt-get download \"libpcre2-8-0:$A\"; then
+            if apt-get download "libpcre2-8-0:$A"; then
               PCRE2_PACKAGE=libpcre2-8-0
-            elif apt-get download \"libpcre2-8-0t64:$A\"; then
+            elif apt-get download "libpcre2-8-0t64:$A"; then
               PCRE2_PACKAGE=libpcre2-8-0t64
             else
               echo "::error::Could not download PCRE2 for $A"
               exit 1
             fi
-            # Paquetes independientes de arquitectura: primero la forma :arch,
-            # si no, el nombre simple.
-            # Legacy Editor too   #for pkg in vim-common ncurses-base; do
-            #  apt-get download "$pkg:$A" || apt-get download "$pkg"
-            #done
           fi
 
           # --------------------------------------------------------
@@ -453,7 +437,7 @@ jobs:
           # 7.6b Install vi (vim-tiny) and the terminfo database
           # --------------------------------------------------------
 
-          
+
           # Legacy Vim installation.
           # Kept commented for possible rollback or replacement.
 
@@ -603,7 +587,7 @@ jobs:
           mkdir -p "$ARCH_DIR/etc/kpkg"
           #printf '%s\n' \
           #  libc6 libgcc-s1 coreutils \
-          #  libacl1 libselinux1 \ 
+          #  libacl1 libselinux1 \
           #  libacl1t64 libselinux1t64 \
           #  > "$ARCH_DIR/etc/kpkg/assume-installed"
 
