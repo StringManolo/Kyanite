@@ -1,6 +1,6 @@
 #!/usr/lib/kyanite/hw/busybox sh
 # Kyanite hardware setup. Run once at boot by boot-init (x86_64 images):
-#   1. Load the drivers for the detected hardware (coldplug through modaliases).
+#   1. Load the drivers for the detected hardware (coldplug through modaliases) and start DHCP on wired NICs.
 #   2. Load the console keymap (kyanite.keymap=XX on the kernel command line, or /etc/kyanite/keymap).
 # Everything is best effort: nothing here may block or abort the boot.
 # Uses the static busybox shipped next to this script, so it does not depend on the rootfs userland.
@@ -26,6 +26,11 @@ if [ -d "/lib/modules/$KVER" ]; then
   log "coldplug done ($n modules loaded)"
 else
   log "no modules found for kernel $KVER, coldplug skipped"
+fi
+
+# ---- 1b. wired network (DHCP in the background, never blocks the boot) ------------------
+if [ -x /usr/lib/kyanite/hw/net-up ]; then
+  /usr/lib/kyanite/hw/net-up
 fi
 
 # ---- 2. console keymap ----------------------------------------------------------------------

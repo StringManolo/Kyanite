@@ -113,7 +113,9 @@ detect_stages() {
   grep -qaE "EXT4-fs \(.*\): mounted" "$log" && s+=(root-ext4)
   grep -qa "KYANITE-LIVE: switch_root" "$log" && s+=(live-init)
   grep -qa "KYANITE-BOOT: coldplug done" "$log" && s+=(hw-setup)
+  grep -qa "KYANITE-BOOT: DHCP started" "$log" && s+=(network)
   grep -qa "KYANITE-SMOKE: start" "$log" && s+=(smoke-script)
+  grep -qa "KYANITE-NETTEST: start" "$log" && s+=(nettest-script)
   grep -qa "KYANITE-INSTALL-DONE" "$log" && s+=(installer)
   local IFS=,
   echo "${s[*]:-none}"
@@ -130,7 +132,7 @@ run_vm() {
   local name=$1 expect=$2 waitexit=$3; shift 3
   local dir="$SHOTS_ROOT/$name" log="$SHOTS_ROOT/$name/serial.log"
   local ok=0 reason="timed out" qp sp i stages
-  local failre='Kernel panic|KYANITE-(LIVE|INSTALL): ERROR|KYANITE-SMOKE summary .*(vim=[1-9]|net=none|kbd=none)'
+  local failre='Kernel panic|KYANITE-(LIVE|INSTALL): ERROR|KYANITE-SMOKE summary .*(vim=[1-9]|net=none|kbd=none|ip=none|route=none|dns=none)|KYANITE-NETTEST: result FAIL'
   [ "${NEED_FW:-0}" = 1 ] && failre="$failre|KYANITE-SMOKE summary .*fw=0 "
   rm -rf "$dir"; mkdir -p "$dir"; : > "$log"
   echo "::group::$name"
@@ -172,7 +174,7 @@ run_vm() {
 # make_smoke_image SOURCE DEST
 # Copy of the disk image with /kyanite-smoke.sh in the rootfs and a GRUB entry that uses it as init.
 # It checks, without going through kyanite-init, that on this VM:
-#   - vim runs (CPU instruction compatibility)         - a network driver gets loaded (coldplug)
+#   - vim runs (CPU instruction compatibility)         - a network driver loads and DHCP gives address, route and DNS
 #   - a USB keyboard driver gets loaded (coldplug)     - firmware files are present (hardware variant)
 #   - the console keymap loads (informational)
 # Only the copy is touched; the final image is unchanged.
@@ -213,6 +215,40 @@ while read -r line; do
   esac
 done < /proc/bus/input/devices
 
+# DHCP: hw-setup starts udhcpc in the background, so wait for an address, then check the route and DNS
+BB=/usr/lib/kyanite/hw/busybox
+ipaddr=none
+n=0
+while [ "$n" -lt 30 ]; do
+  $BB ip -4 -o addr show > /tmp/kyanite-ipaddr.txt 2>/dev/null
+  while read -r line; do
+    case "$line" in
+      *" lo "*) ;;
+      *" inet "*) ipaddr=ok ;;
+    esac
+  done < /tmp/kyanite-ipaddr.txt
+  [ "$ipaddr" = ok ] && break
+  $BB sleep 1
+  n=$((n + 1))
+done
+route=none
+$BB ip route show default > /tmp/kyanite-route.txt 2>/dev/null
+read -r first_route < /tmp/kyanite-route.txt
+case "$first_route" in
+  default*) route=ok ;;
+esac
+dns=none
+if [ -r /etc/resolv.conf ]; then
+  while read -r line; do
+    case "$line" in
+      nameserver*) dns=ok ;;
+    esac
+  done < /etc/resolv.conf
+fi
+if [ "$ipaddr" != ok ] && [ -r /run/kyanite/net.log ]; then
+  while read -r line; do echo "KYANITE-SMOKE net.log: $line"; done < /run/kyanite/net.log
+fi
+
 fw=0
 for f in /lib/firmware/*; do
   [ -e "$f" ] && fw=$((fw + 1))
@@ -221,7 +257,7 @@ done
 km=none
 [ -r /run/kyanite/keymap ] && read -r km < /run/kyanite/keymap
 
-echo "KYANITE-SMOKE summary vim=$vim net=$net kbd=$kbd fw=$fw keymap=$km ($first)"
+echo "KYANITE-SMOKE summary vim=$vim net=$net kbd=$kbd ip=$ipaddr route=$route dns=$dns fw=$fw keymap=$km ($first)"
 read -r _
 EOF
   sudo chmod 755 "$PWD/mnt/root/kyanite-smoke.sh"
@@ -487,4 +523,136 @@ verify_manual_bios() {
     record manual-bios-verify fail "manual BIOS install checks failed" "$details"
   fi
   [ "$ok" = 1 ]
+}
+
+# make_nettest_image SOURCE DESTINATION
+# Copy of the disk image with /kyanite-nettest.sh in the rootfs and a GRUB entry that uses it as init.
+# End-to-end internet check, the same thing a user would type:
+#     kpkg update && kpkg add curl && curl https://example.com
+# It passes when the page contains <title>Example Domain</title>. Right before that check it runs
+# `curl -vvvv`, whose very verbose output (DNS, TCP, TLS) shows why when something fails. On any failure it
+# also prints diagnostics (date, route, resolv.conf, nslookup, plain-HTTP wget, last lines of the verbose curl).
+# Each kpkg step is retried 3 times, so one hiccup of the network does not fail the run.
+make_nettest_image() {
+  local src=$1 dst=$2 loop uuidarg
+  cp --sparse=always "$src" "$dst"
+  loop=$(sudo losetup --find --show --partscan "$dst")
+  sudo udevadm settle || true
+  wait_node "${loop}p3"
+  mkdir -p "$PWD/mnt/esp" "$PWD/mnt/root"
+  sudo mount "${loop}p3" "$PWD/mnt/root"
+  sudo mount "${loop}p2" "$PWD/mnt/esp"
+
+  sudo tee "$PWD/mnt/root/kyanite-nettest.sh" >/dev/null <<'EOF'
+#!/bin/brush
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root USER=root LOGNAME=root
+BB=/usr/lib/kyanite/hw/busybox
+echo "KYANITE-NETTEST: start"
+/usr/lib/kyanite/hw/hw-setup
+
+finish() {   # finish OK|FAIL "detail": print the verdict and stay alive so the test can read it
+  echo "KYANITE-NETTEST: result $1 $2"
+  while true; do $BB sleep 60; done
+}
+
+diagnostics() {
+  echo "KYANITE-NETTEST: ---- diagnostics ----"
+  $BB date
+  $BB ip -4 addr show
+  $BB ip route
+  $BB cat /etc/resolv.conf
+  [ -r /run/kyanite/net.log ] && $BB cat /run/kyanite/net.log
+  echo "KYANITE-NETTEST: nslookup example.com"
+  $BB nslookup example.com 2>&1
+  echo "KYANITE-NETTEST: plain HTTP with busybox wget"
+  $BB wget -T 10 -S -O /dev/null http://example.com 2>&1
+  if [ -r /tmp/curl-verbose.out ]; then
+    echo "KYANITE-NETTEST: ---- last lines of curl -vvvv ----"
+    $BB tail -n 30 /tmp/curl-verbose.out
+  fi
+}
+
+retry() {   # retry "name" command...  (3 attempts)
+  name=$1; shift
+  t=1
+  while [ "$t" -le 3 ]; do
+    echo "KYANITE-NETTEST: $name (attempt $t)"
+    "$@" && return 0
+    rc=$?
+    echo "KYANITE-NETTEST: $name failed, exit code $rc"
+    $BB sleep 5
+    t=$((t + 1))
+  done
+  return 1
+}
+
+# 1) DHCP: wait for an address (hw-setup starts udhcpc in the background)
+ipaddr=none
+n=0
+while [ "$n" -lt 40 ]; do
+  $BB ip -4 -o addr show > /tmp/kyanite-ipaddr.txt 2>/dev/null
+  while read -r line; do
+    case "$line" in
+      *" lo "*) ;;
+      *" inet "*) ipaddr=ok ;;
+    esac
+  done < /tmp/kyanite-ipaddr.txt
+  [ "$ipaddr" = ok ] && break
+  $BB sleep 1
+  n=$((n + 1))
+done
+echo "KYANITE-NETTEST: dhcp ip=$ipaddr"
+if [ "$ipaddr" != ok ]; then
+  diagnostics
+  finish FAIL "step=dhcp"
+fi
+
+# 2) kpkg update && kpkg add curl
+if ! command -v kpkg >/dev/null 2>&1; then
+  diagnostics
+  finish FAIL "step=kpkg-not-found"
+fi
+if ! retry "kpkg update" kpkg update; then
+  diagnostics
+  finish FAIL "step=kpkg-update"
+fi
+if ! retry "kpkg add curl" kpkg add curl; then
+  diagnostics
+  finish FAIL "step=kpkg-add-curl"
+fi
+if ! command -v curl >/dev/null 2>&1; then
+  diagnostics
+  finish FAIL "step=curl-not-installed"
+fi
+
+# 3) very verbose curl first, so that a failure of the real check below can be explained
+echo "KYANITE-NETTEST: ---- curl -vvvv https://example.com ----"
+curl -m 60 -vvvv https://example.com > /tmp/curl-verbose.out 2>&1
+echo "KYANITE-NETTEST: curl -vvvv exit code $?"
+$BB cat /tmp/curl-verbose.out
+
+# 4) the real check: the page must contain the title
+echo "KYANITE-NETTEST: ---- final check ----"
+curl -m 60 -s https://example.com > /tmp/example.html
+crc=$?
+if $BB grep -F '<title>Example Domain</title>' /tmp/example.html > /dev/null; then
+  finish OK "curl_exit=$crc"
+fi
+diagnostics
+finish FAIL "step=https-fetch curl_exit=$crc"
+EOF
+  sudo chmod 755 "$PWD/mnt/root/kyanite-nettest.sh"
+
+  uuidarg=$(grep -o 'root=UUID=[^ ]*' "$PWD/mnt/esp/boot/grub/grub.cfg" | head -n1)
+  sudo tee -a "$PWD/mnt/esp/boot/grub/grub.cfg" >/dev/null <<EOF
+
+menuentry "Kyanite (nettest)" --id nettest {
+  linux /vmlinuz $uuidarg rootfstype=ext4 rw rootflags=rw init=/kyanite-nettest.sh console=tty0 console=ttyS0,115200
+  initrd /initramfs
+}
+EOF
+  sudo grub-editenv "$PWD/mnt/esp/boot/grub/grubenv" set saved_entry=nettest
+  sudo umount "$PWD/mnt/esp" "$PWD/mnt/root"
+  sudo losetup -d "$loop"
 }

@@ -1,0 +1,48 @@
+#!/usr/lib/kyanite/hw/busybox sh
+# udhcpc event script for Kyanite. Uses only the static busybox shipped next to it.
+# udhcpc calls it as: udhcpc-script deconfig|bound|renew|nak|leasefail
+# and passes the lease in environment variables (interface, ip, mask, router, dns, domain, broadcast...).
+# The *KYANITE_* variables only exist so the script can be tested away from a real system.
+
+BB=${KYANITE_BB:-/usr/lib/kyanite/hw/busybox}
+RESOLV=${KYANITE_RESOLV:-/etc/resolv.conf}
+LOG=${KYANITE_NETLOG:-/run/kyanite/net.log}
+
+note() { echo "$($BB date +%T 2>/dev/null) $interface: $*" >> "$LOG" 2>/dev/null; }
+
+case "$1" in
+  deconfig)
+    $BB ip -4 addr flush dev "$interface" 2>/dev/null
+    $BB ip link set dev "$interface" up 2>/dev/null
+    ;;
+
+  bound)
+    $BB ip -4 addr flush dev "$interface" 2>/dev/null
+    $BB ip addr add "$ip/${mask:-24}" ${broadcast:+broadcast "$broadcast"} dev "$interface"
+    $BB ip link set dev "$interface" up
+    # default route through the first router offered
+    $BB ip route del default dev "$interface" 2>/dev/null
+    for r in $router; do
+      $BB ip route add default via "$r" dev "$interface" 2>/dev/null
+      break
+    done
+    # DNS: written to a temporary file and moved over resolv.conf (this also replaces a symlink)
+    if [ -n "$dns" ]; then
+      {
+        [ -n "$domain" ] && echo "search $domain"
+        for d in $dns; do echo "nameserver $d"; done
+      } > "$RESOLV.tmp" 2>/dev/null && $BB mv "$RESOLV.tmp" "$RESOLV" 2>/dev/null
+    fi
+    note "lease $ip/${mask:-24} router=${router:-none} dns=${dns:-none}"
+    ;;
+
+  renew)
+    # same address, nothing to reconfigure
+    note "lease renewed"
+    ;;
+
+  nak|leasefail)
+    note "$1"
+    ;;
+esac
+exit 0

@@ -1,0 +1,63 @@
+#!/usr/lib/kyanite/hw/busybox sh
+# Kyanite wired network bring-up: DHCP on every physical Ethernet interface.
+# Run by hw-setup at boot. It never blocks: udhcpc runs in the background and keeps retrying.
+#
+#   net-up           start DHCP on the wired interfaces that are not configured yet
+#                    (also available as: kyanite-net; run it again after plugging in a USB adapter)
+#   net-up status    show addresses, default route and DNS servers
+#
+# Kernel command line: kyanite.net=off  skips the automatic setup (for static configuration).
+# Wi-Fi interfaces are skipped: they need to associate with an access point first (not handled yet).
+# The *KYANITE_* variables only exist so the script can be tested away from a real system.
+
+BB=${KYANITE_BB:-/usr/lib/kyanite/hw/busybox}
+SCRIPT=${KYANITE_UDHCPC_SCRIPT:-/usr/lib/kyanite/hw/udhcpc-script}
+SYSNET=${KYANITE_SYSNET:-/sys/class/net}
+CMDLINE=${KYANITE_CMDLINE:-/proc/cmdline}
+RUN=${KYANITE_RUN:-/run/kyanite}
+RESOLV=${KYANITE_RESOLV:-/etc/resolv.conf}
+
+log() { echo "KYANITE-BOOT: $*"; }
+
+if [ "${1:-}" = status ]; then
+  $BB ip -4 -o addr show 2>/dev/null | while read -r line; do
+    case "$line" in
+      *" lo "*) ;;
+      *) echo "$line" ;;
+    esac
+  done
+  $BB ip route show default 2>/dev/null
+  [ -r "$RESOLV" ] && $BB cat "$RESOLV"
+  exit 0
+fi
+
+for p in $($BB cat "$CMDLINE"); do
+  case "$p" in
+    kyanite.net=off|kyanite.net=none)
+      log "network setup disabled (kyanite.net=off)"
+      exit 0
+      ;;
+  esac
+done
+
+$BB mkdir -p "$RUN"
+started=""
+for d in "$SYSNET"/*; do
+  i=${d##*/}
+  [ "$i" = lo ] && continue
+  [ -e "$d/device" ] || continue                                  # real NICs only (no bridges, veth, tunnels)
+  if [ -d "$d/wireless" ] || [ -d "$d/phy80211" ]; then continue; fi   # Wi-Fi: not handled yet
+  [ "$($BB cat "$d/type" 2>/dev/null)" = 1 ] || continue          # Ethernet only
+  pidfile="$RUN/udhcpc.$i.pid"
+  if [ -r "$pidfile" ] && $BB kill -0 "$($BB cat "$pidfile")" 2>/dev/null; then continue; fi   # already running
+  $BB ip link set dev "$i" up 2>/dev/null
+  $BB udhcpc -i "$i" -s "$SCRIPT" -p "$pidfile" -b -t 5 -T 3 -A 10 >> "$RUN/net.log" 2>&1 &
+  started="$started $i"
+done
+
+if [ -n "$started" ]; then
+  log "DHCP started on:$started"
+else
+  log "no wired network interface to configure"
+fi
+exit 0

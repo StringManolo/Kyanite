@@ -113,6 +113,10 @@ jobs:
           sudo install -m 755 kernel-out/hw/busybox "$HWDIR/busybox"
           sudo install -m 755 image/hw-setup "$HWDIR/hw-setup"
           sudo install -m 755 image/boot-init "$HWDIR/boot-init"
+          sudo install -m 755 image/net-up "$HWDIR/net-up"
+          sudo install -m 755 image/udhcpc-script "$HWDIR/udhcpc-script"
+          sudo mkdir -p stage/root/usr/local/sbin
+          sudo ln -sf /usr/lib/kyanite/hw/net-up stage/root/usr/local/sbin/kyanite-net
           sudo cp -a kernel-out/bkeymaps stage/root/usr/share/bkeymaps
 
           # firmware (hardware variant only)
@@ -213,7 +217,12 @@ jobs:
                and, on UEFI, the EFI System Partition (reused). On BIOS with a GPT disk create a 1 MiB "BIOS boot"
                partition first. Swap and extra mount points are not offered yet (the init does not read /etc/fstab).
 
-          NOT INCLUDED: Secure Boot support, automatic network configuration (DHCP).
+          NETWORK: wired Ethernet is configured automatically with DHCP at boot (address, route and DNS).
+            kyanite-net            retry (for example after plugging in a USB adapter)
+            kyanite-net status     show addresses, default route and DNS servers
+            kyanite.net=off        kernel command line option that disables the automatic setup
+
+          NOT INCLUDED: Secure Boot support, Wi-Fi.
           EOF
           else
             cat > README.txt <<'EOF'
@@ -226,6 +235,8 @@ jobs:
                                     Inside it run /usr/local/sbin/kyanite-install (automatic, alongside, or manual partitioning).
 
           QEMU: use  -cpu max  (the default CPU model lacks instructions that some programs need, e.g. vim).
+          Network: wired Ethernet gets its address by DHCP at boot (VirtualBox NAT, VMware and QEMU work out of the box).
+                   kyanite-net retries it, kyanite-net status shows it, kyanite.net=off on the kernel command line disables it.
           For real PCs use the "hardware" image set (it includes firmware).
           EOF
           fi
@@ -336,10 +347,10 @@ jobs:
           enable_kvm
           make_smoke_image "$NAME.img" test-smoke.img
           if [ "$VARIANT" = hardware ]; then
-            SMOKE_EXPECT='KYANITE-SMOKE summary vim=0 net=ok kbd=ok fw=[1-9]'
+            SMOKE_EXPECT='KYANITE-SMOKE summary vim=0 net=ok kbd=ok ip=ok route=ok dns=ok fw=[1-9]'
             export NEED_FW=1
           else
-            SMOKE_EXPECT='KYANITE-SMOKE summary vim=0 net=ok kbd=ok'
+            SMOKE_EXPECT='KYANITE-SMOKE summary vim=0 net=ok kbd=ok ip=ok route=ok dns=ok'
           fi
           DEVS="-device e1000,netdev=n0 -netdev user,id=n0 -device qemu-xhci,id=xhci -device usb-kbd,bus=xhci.0"
           # Basic CPU in pure emulation (like QEMU without -cpu inside proot on a phone).
@@ -351,6 +362,22 @@ jobs:
           run_vm "smoke-max" "$SMOKE_EXPECT" 0 \
             -drive if=none,id=d0,file=test-smoke.img,format=raw,snapshot=on \
             -device ide-hd,drive=d0,bus=ide.0,bootindex=0 $DEVS || true
+          exit 0
+
+      - name: Tests - internet (kpkg update, kpkg add curl, HTTPS fetch)
+        if: ${{ !cancelled() && steps.img.outcome == 'success' }}
+        run: |
+          set +e   # the default Actions shell is `bash -e`; failures are handled by hand here
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+          make_nettest_image "$NAME.img" test-nettest.img
+          # the guest runs: kpkg update && kpkg add curl && curl https://example.com
+          # and passes when the page contains <title>Example Domain</title> (QEMU user networking, runner internet)
+          LIMIT=480 run_vm "nettest-kpkg-curl" 'KYANITE-NETTEST: result OK' 0 \
+            -drive if=none,id=d0,file=test-nettest.img,format=raw,snapshot=on \
+            -device ide-hd,drive=d0,bus=ide.0,bootindex=0 \
+            -device e1000,netdev=n0 -netdev user,id=n0 || true
           exit 0
 
       - name: Tests - live ISO (BIOS/UEFI x CD/USB)
@@ -571,8 +598,8 @@ jobs:
           # One asset per file. ISOs, .vdi and .vmdk go up as they are; the raw disk images are zipped
           # (they are mostly empty space, so the zip is a fraction of their size).
           if [ "$VARIANT" = hardware ]; then
-            zip -9 -q kyanite-x86_64-hw.img.zip kyanite-x86_64-hw.img
-            ASSETS="kyanite-x86_64-hw-live.iso kyanite-x86_64-hw.img.zip"
+            zip -9 -q kyanite-x86_64-hw-img.zip kyanite-x86_64-hw.img
+            ASSETS="kyanite-x86_64-hw-live.iso kyanite-x86_64-hw-img.zip"
           else
             zip -9 -q kyanite-x86_64.img.zip kyanite-x86_64.img
             ASSETS="kyanite-x86_64-live.iso kyanite-x86_64.vdi kyanite-x86_64.vmdk kyanite-x86_64.img.zip"
