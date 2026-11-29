@@ -76,7 +76,7 @@ kpkg add curl
 | [uutils coreutils](https://github.com/uutils/coreutils) | `ls`、`cp` 等日常命令，用 Rust 编写 |
 | `kpkg` | 包管理器：从 Debian 安装和卸载程序 |
 | glibc 运行时 | 让 Debian 程序能够运行 |
-| `vi` | 一个简单的文本编辑器 |
+| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | 一款轻量级 Vim 风格文本编辑器 |
 
 想了解这些部分是如何配合工作的？请阅读[架构指南](docs/zh-CN/architecture.md)。
 

@@ -76,7 +76,7 @@ kpkg add curl
 | [uutils coreutils](https://github.com/uutils/coreutils) | Повседневные команды, такие как `ls` и `cp`, написанные на Rust |
 | `kpkg` | Менеджер пакетов: устанавливает и удаляет программы из Debian |
 | Среда выполнения glibc | Позволяет запускать программы из Debian |
-| `vi` | Простой текстовый редактор |
+| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | Лёгкий текстовый редактор в стиле Vim |
 
 Хотите узнать, как всё это устроено? Прочитайте [описание архитектуры](docs/ru/architecture.md).
 

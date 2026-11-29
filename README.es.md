@@ -76,7 +76,7 @@ La [guía de uso](docs/es/usage.md) y la [guía de kpkg](docs/es/kpkg.md) tienen
 | [uutils coreutils](https://github.com/uutils/coreutils) | Comandos de uso diario como `ls` y `cp`, escritos en Rust |
 | `kpkg` | El gestor de paquetes: instala y elimina programas de Debian |
 | Runtime glibc | Permite ejecutar programas de Debian |
-| `vi` | Un editor de texto sencillo |
+| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | Un editor de texto ligero inspirado en Vim |
 
 ¿Quieres saber cómo encajan las piezas? Lee la [guía de arquitectura](docs/es/architecture.md).
 
