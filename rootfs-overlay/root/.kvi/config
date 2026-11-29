@@ -1,0 +1,11 @@
+# KVI configuration (written by :saveconfig)
+# tabstop=1..16  expandtab=on|off  number=on|off  wrap=on|off  bar=on|off  columns=auto|20..500  syntax=on|off
+# max_file_mb=N (files above it open in the read-only viewer)
+# ai_url=http://127.0.0.1:8080/v1/chat/completions  ai_model=NAME  ai_tokens=128
+tabstop=2
+expandtab=on
+number=off
+wrap=on
+bar=on
+columns=auto
+syntax=on
