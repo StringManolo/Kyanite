@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /usr/bin/kvi "$@"
+exec /usr/bin/kvi --syntax "$@"
