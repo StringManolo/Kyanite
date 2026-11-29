@@ -10,8 +10,8 @@ esac
 # ------------------------------------------------------------
 # Environment
 # ------------------------------------------------------------
-export EDITOR=vi
-export VISUAL=vi
+export EDITOR=vim
+export VISUAL=vim
 
 # Keep $COLUMNS/$LINES correct when the window is resized.
 shopt -s checkwinsize 2>/dev/null
@@ -105,7 +105,36 @@ alias l='ls --color=auto'
 alias la='ls --color=auto -a'
 alias ll='ls --color=auto -lh'
 alias grep='grep --color=auto'
-alias v='vim'
+#alias v='vim'
+unalias v vi vim 2>/dev/null
+
+# Use kvi if vim is not installed
+v() {
+  if command vim --version 2>/dev/null | grep -q "Vi IMproved"; then
+    command vim "$@"
+  else
+    kvi "$@"
+  fi
+}
+
+# Use kvi if vim is not installed
+vim() {
+  if command vim --version 2>/dev/null | grep -q "Vi IMproved"; then
+    command vim "$@"
+  else
+    kvi "$@"
+  fi
+}
+
+# Use kvi if vi is not installed
+vi() {
+  if command vi --version 2>/dev/null | grep -qE "Vi IMproved|BusyBox"; then
+    command vi "$@"
+  else
+    kvi "$@"
+  fi
+}
+
 clear() { printf '\033c'; }
 c()     { printf '\033c'; }
 cl()    { printf '\033c'; ls --color=auto; }

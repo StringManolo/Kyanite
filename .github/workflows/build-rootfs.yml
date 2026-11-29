@@ -282,8 +282,13 @@ jobs:
             exit 1
           fi
 
+          #for name in vi vim ex view; do
+          #  ln -sfn kvi "$ARCH_DIR/usr/bin/$name"
+          #done
+
+          # Use kvi when other editors are not available
           for name in vi vim ex view; do
-            ln -sfn kvi "$ARCH_DIR/usr/bin/$name"
+            ln -sfn kvi-wrapper "$ARCH_DIR/usr/bin/$name"
           done
 
           echo "Default editor: kvi"

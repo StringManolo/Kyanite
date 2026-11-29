@@ -2,6 +2,18 @@
 # Installing the full Debian vim package switches all editor commands
 # to vim.basic. Removing vim restores the original kvi configuration.
 
+#[post-install]
+#symlink vim.basic usr/bin/vim
+#symlink vim.basic usr/bin/vi
+#symlink vim.basic usr/bin/ex
+#symlink vim.basic usr/bin/view
+
+#[post-remove]
+#symlink kvi usr/bin/vim
+#symlink kvi usr/bin/vi
+#symlink kvi usr/bin/ex
+#symlink kvi usr/bin/view
+
 [post-install]
 symlink vim.basic usr/bin/vim
 symlink vim.basic usr/bin/vi
@@ -9,7 +21,8 @@ symlink vim.basic usr/bin/ex
 symlink vim.basic usr/bin/view
 
 [post-remove]
-symlink kvi usr/bin/vim
-symlink kvi usr/bin/vi
-symlink kvi usr/bin/ex
-symlink kvi usr/bin/view
+symlink kvi-wrapper usr/bin/vim
+symlink kvi-wrapper usr/bin/vi
+symlink kvi-wrapper usr/bin/ex
+symlink kvi-wrapper usr/bin/view
+

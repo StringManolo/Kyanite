@@ -48,6 +48,11 @@
 - ~~Add hints for missing commands~~
 - ~~Full KyaniteAndroid translation to the 4 supported languages)~~ 
 - Basic GUI for PC users of the Hardware image
+- Check to compress libqemu.so if its not already (its 30MB)
+
+
+### Dev QOL
+- Cache coreutils to don't have to recompile every time if hash matches, if it dosn't updates the cache with new version. (use lastest stable version, not dev source)
 
 ### Stability
 - ~~Test on Qemu~~
@@ -84,7 +89,6 @@
 - Sign the apk
 - Fix fastlane and apk to playstore (paid)
 - Apk to fdroid free
-
 
 
 ### Packages tested
