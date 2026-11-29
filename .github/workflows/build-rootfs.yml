@@ -363,6 +363,8 @@ jobs:
           mkdir deb_extract
           cd deb_extract
 
+          PCRE2_PACKAGE=""
+
           if [ "$DEBIAN_ARCH" = "amd64" ]; then
             # Legacy editor: vim-tiny (kept for possible rollback).
             apt-get download libc6 libgcc-s1
@@ -372,6 +374,14 @@ jobs:
             #  ncurses-base
             apt-get download \
               libacl1 libselinux1
+            if apt-get download libpcre2-8-0; then
+              PCRE2_PACKAGE=libpcre2-8-0
+            elif apt-get download libpcre2-8-0t64; then
+              PCRE2_PACKAGE=libpcre2-8-0t64
+            else
+              echo "::error::Could not download PCRE2 for amd64"
+              exit 1
+            fi
           else
             A="$DEBIAN_ARCH"
             apt-get download "libc6:$A" "libgcc-s1:$A"
@@ -384,6 +394,14 @@ jobs:
             for lib in libacl1 libselinux1; do
               apt-get download "${lib}:$A" || apt-get download "${lib}t64:$A"
             done
+            if apt-get download \"libpcre2-8-0:$A\"; then
+              PCRE2_PACKAGE=libpcre2-8-0
+            elif apt-get download \"libpcre2-8-0t64:$A\"; then
+              PCRE2_PACKAGE=libpcre2-8-0t64
+            else
+              echo "::error::Could not download PCRE2 for $A"
+              exit 1
+            fi
             # Paquetes independientes de arquitectura: primero la forma :arch,
             # si no, el nombre simple.
             # Legacy Editor too   #for pkg in vim-common ncurses-base; do
@@ -413,6 +431,23 @@ jobs:
           if [ -d "usr/lib/$LIB_PREFIX" ]; then
             cp -a "usr/lib/$LIB_PREFIX/." "../$ARCH_DIR/usr/lib/"
           fi
+
+          # --------------------------------------------------------
+          # 7.6a Verify PCRE2 runtime library
+          # --------------------------------------------------------
+
+          echo "Verifying PCRE2 runtime library..."
+
+          PCRE2_PATH="$(find "../$ARCH_DIR" -name 'libpcre2-8.so.0*' -print -quit)"
+
+          if [ -z "$PCRE2_PATH" ] || [ ! -e "$PCRE2_PATH" ]; then
+            echo "::error::libpcre2-8.so.0 is missing from the rootfs"
+            find . -name 'libpcre2*' -ls || true
+            find "../$ARCH_DIR" -name 'libpcre2*' -ls || true
+            exit 1
+          fi
+
+          echo "PCRE2 installed: $PCRE2_PATH"
 
           # --------------------------------------------------------
           # 7.6b Install vi (vim-tiny) and the terminfo database
@@ -572,7 +607,11 @@ jobs:
           #  libacl1t64 libselinux1t64 \
           #  > "$ARCH_DIR/etc/kpkg/assume-installed"
 
-          printf '%s\n' libc6 libgcc-s1 coreutils libacl1 libselinux1 libacl1t64 libselinux1t64 > "$ARCH_DIR/etc/kpkg/assume-installed"
+          printf '%s\n' \
+            libc6 libgcc-s1 coreutils \
+            libacl1 libselinux1 libacl1t64 libselinux1t64 \
+            "$PCRE2_PACKAGE" \
+            > "$ARCH_DIR/etc/kpkg/assume-installed"
 
 
           # vim-tiny vim-common \
