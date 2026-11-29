@@ -14,6 +14,9 @@
 #symlink kvi usr/bin/ex
 #symlink kvi usr/bin/view
 
+# ncurses-term is not shiped anymore since we removed vim-tiny
+depends ncurses-term
+
 [post-install]
 symlink vim.basic usr/bin/vim
 symlink vim.basic usr/bin/vi
