@@ -9,3 +9,9 @@ wrap=on
 bar=on
 columns=auto
 syntax=on
+
+ai_provider=openai
+ai_url=https://kvi-ai.netlify.app/.netlify/functions/completion
+ai_model=kvi-ai
+ai_key_env=KVI_MASTERKEY
+ai_tokens=256

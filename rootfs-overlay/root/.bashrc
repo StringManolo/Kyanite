@@ -135,6 +135,8 @@ vi() {
   fi
 }
 
+export KVI_MASTERKEY='KVI-FREE-AI'
+
 clear() { printf '\033c'; }
 c()     { printf '\033c'; }
 cl()    { printf '\033c'; ls --color=auto; }

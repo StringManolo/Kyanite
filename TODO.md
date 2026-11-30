@@ -185,5 +185,9 @@ echoke -flusho -extproc
 ### Packages to valorate
 - Systemd / OpenRC
 
+### Advanced/Experimental
+- Reimplementation of proot / qemu in Rust for user mode Kyanite. (Improving performance, speed and emulation). Thinking about runtimes, or modifiying libc and other libs to use custom routes, this would give Kyanite native performance on Android no root
+- Users in Kyanite proot (currently there is only the Root user)
+
 ### Acknowledges
 - If you help in any way, your name will be here ( if you want to :) )
