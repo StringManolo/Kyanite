@@ -15,3 +15,7 @@ ai_url=https://kvi-ai.netlify.app/.netlify/functions/completion
 ai_model=kvi-ai
 ai_key_env=KVI_MASTERKEY
 ai_tokens=256
+
+ai_auto off
+ai_delay 3 
+ai_min_interval 10

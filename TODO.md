@@ -85,7 +85,7 @@ echoke -flusho -extproc
 - ~~Remove /usr/share/vim/vim91/doc/uganda.txt (12 KB)~~
 
 - Inspect Brush (13MB) (replacement??)
-- Inspect coreutils (11MB) (replacement??)
+- Inspect coreutils (11MB) (check to fuse with uutils-extra into single a single bin like busybox to reduce size)
 
 - Slowly replace or fork
 
