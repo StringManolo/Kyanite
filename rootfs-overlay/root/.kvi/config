@@ -16,6 +16,25 @@ ai_model=kvi-ai
 ai_key_env=KVI_MASTERKEY
 ai_tokens=256
 
-ai_auto off
-ai_delay 3 
-ai_min_interval 10
+
+
+
+
+# If you set this on, chunks of your file will be send to a netlify endpoint, and then send to AI models that might include your code into their training data. 
+#
+# Make sure if you set ai_auto=on, that you don't open by accident any file with credentials, because they will be send.
+#
+# KVI_AI is a frontend AI router that sends chunks of yoir file to different model providers like Google, Groc, Nvidia, etc. What they decide to do with your files and the content in them (including credentials), is their choice. 
+#
+# This only applies to the default KVI AI Free Provider -> ai_url=https://kvi-ai.netlify.app/.netlify/functions/completion, 
+#
+# If you swap the URL to Antrophic Claude Code, Gemini or whatever your Paid/Free provider is, no data will be send to anywhere else. 
+#
+# The code for KVI is opensource and licensed MIT. You don't have to trust me because can check it here by yourself https://github.com/StringManolo/uutils-extra/blob/main/src/bin/kvi.rs or ask any expert to review it. 
+#
+# The free models used are not to good. Don't expect them to be. They are free, small and here so you can try them by yourself. 
+#
+# You can also use AI code completion by demand if you press Control + N while on Insert mode with ai_auto=off if you want Free autocomplete without the problem off sending data by accident.
+ai_auto=off
+ai_delay=3 
+ai_min_interval=10
