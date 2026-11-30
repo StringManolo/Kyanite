@@ -3,11 +3,27 @@
 ### Investigate
 - ~~Check why x86 build is double the size of arm~~
 - ~~Qemu error: tcsetpgrp(0, 166) FALLO: Not a tty (os error 25)~~
-- ~~Also fix tty on qemu~~
+- ~~Also fix tty on qemu~~ (Error did come back, no idea why, working settings:
+```
+root@kyanite:~ # stty -a
+speed 8035720 baud; rows 55; columns 80; line = 0;
+intr = ^C; quit = ^\; erase = ^?; kill = ^U; eof = ^D; eol = <undef>;
+eol2 = <undef>; swtch = <undef>; start = ^Q; stop = ^S; susp = ^Z; rprnt = ^R;
+werase = ^W; lnext = ^V; discard = ^O; min = 1; time = 0;
+-parenb -parodd -cmspar cs8 -hupcl -cstopb cread -clocal -crtscts
+-ignbrk -brkint -ignpar -parmrk -inpck -istrip -inlcr -igncr icrnl -ixoff
+-tandem -ixon -ixany -imaxbel iutf8
+opost -olcuc -ocrnl onlcr -onocr -onlret -ofdel nl0 cr0 tab0 bs0 vt0 ff0
+isig icanon iexten echo echoe echok -echonl -noflsh -tostop -echoprt echoctl
+echoke -flusho -extproc
+```
+> Also could be a grub screen resolution problem. Error happened once in a Red Mi Note 14 in Proot (I believe), so there is a hidden issue here worth to investigate.
+
 - Upgrade don't apply cleanly to init component (add option to 'force' to don't generate '-new' files for core components when specified on the update patch)
 - ~~Test if base apk updates work for arm32 (or it downloads the arm64 rootfs)~~
 - Sometimes the terminal insters a line break randomly when pressing a key. (This is a problem either with brush, or with the init system. Should find how to reproduce the bug and swap brush for bash to check where the problem is at) UPDATE: Need to reproduce in Redmi Note 14.
 - kpkg error when manually cancelling a software install: /var/lib/kpkg/lock
+- Full kernel in user space (middleground between proot and qemu)
 
 ### Security
 - Check for env replacement for a Rust version. (same for vi-tiny, prob build alternatice in uutils-extra)
