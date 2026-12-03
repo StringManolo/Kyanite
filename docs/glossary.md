@@ -5,7 +5,7 @@ Short explanations of technical words used in the Kyanite documentation.
 | Term | Meaning |
 | --- | --- |
 | **Linux** | A family of free operating systems. Kyanite is a small Linux system. |
-| **Kernel** | The core of an operating system. It talks to the hardware. Kyanite does not include its own kernel yet; it uses the one of the device it runs on (the *host*). |
+| **Kernel** | The core of an operating system. It talks to the hardware. The Kyanite root filesystem does not include a kernel: it uses the one of the device it runs on (the *host*). The bootable x86_64 images do include a kernel. |
 | **Root filesystem (rootfs)** | All the files that make up a Linux system: programs, settings and folders. Kyanite is distributed as a rootfs. |
 | **Terminal** | The window where you type commands. |
 | **Shell** | The program inside the terminal that reads your commands and runs them. Kyanite uses Brush. |
@@ -15,7 +15,7 @@ Short explanations of technical words used in the Kyanite documentation.
 | **Repository** | An online collection of packages. Kyanite uses Debian's repositories. |
 | **Debian** | A well-known Linux distribution with a very large collection of packages. |
 | **Init** | The first program started by the system. It starts the shell and keeps things running. |
-| **PRoot** | A tool that runs a Linux system inside a folder, without special permissions. Kyanite currently runs this way. |
+| **PRoot** | A tool that runs a Linux system inside a folder, without special permissions. Kyanite runs this way on Android and in Termux. |
 | **Rust** | A programming language designed to prevent many memory-related bugs, which are a common source of security problems. |
 | **musl and glibc** | Two C libraries that programs need in order to run. Kyanite's own tools use musl; Debian packages use glibc. Both are included. |
 | **Architecture** | The type of processor. `aarch64` (ARM64) is common in phones; `x86_64` (AMD64) in most PCs. |

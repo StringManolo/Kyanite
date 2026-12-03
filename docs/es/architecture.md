@@ -25,6 +25,21 @@ El flujo básico de arranque es:
 
 Init se ejecuta como PID 1 dentro del entorno de Kyanite.
 
+## Rutas de arranque
+
+Kyanite arranca de una de estas dos formas:
+
+**Bajo un lanzador (PRoot, contenedor).** Es la secuencia anterior. El anfitrión aporta el kernel.
+
+**Desde una imagen x86_64 arrancable (máquina virtual o PC real).**
+
+1. El firmware (BIOS o UEFI) inicia GRUB desde la partición `KYBOOT`.
+2. GRUB carga el kernel y el initramfs de Alpine, y monta la partición ext4 `kyroot` como sistema de archivos raíz.
+3. El kernel inicia `boot-init` como PID 1. Este ejecuta `hw-setup` una vez (detección de controladores, red por cable con DHCP y distribución de teclado de la consola) y después se reemplaza por `kyanite-init`.
+4. A partir de aquí el flujo es el mismo que el anterior: init inicia Brush.
+
+La ISO live arranca un initramfs distinto que localiza el medio, carga el sistema de archivos raíz desde un squashfs y guarda los cambios en RAM. También incluye un instalador (una pequeña capa de Alpine) que puede borrar un disco, instalar junto a Windows o instalar en las particiones que elijas.
+
 ## Componentes principales
 
 | Componente | Responsabilidad |
@@ -34,7 +49,7 @@ Init se ejecuta como PID 1 dentro del entorno de Kyanite.
 | uutils coreutils | Utilidades de línea de comandos habituales |
 | `kpkg` | Índices de paquetes, resolución de dependencias, instalación de paquetes y actualizaciones de la base |
 | Runtime glibc | Soporte en tiempo de ejecución para los paquetes de Debian |
-| `vim-tiny` | Editor mínimo compatible con vi |
+| `kvi` | Editor ligero al estilo vi de [uutils-extra](https://github.com/StringManolo/uutils-extra). `vi`, `vim`, `ex` y `view` apuntan a él mediante `kvi-wrapper`; instalar el paquete `vim` de Debian los sustituye |
 
 ## musl y glibc
 
@@ -56,4 +71,4 @@ Consulta [Versiones](releases.md) y [actualizaciones de la base con kpkg](kpkg.m
 
 ## Modelo de ejecución
 
-Kyanite se distribuye actualmente como un sistema de archivos raíz y usa el kernel del anfitrión a través de su entorno de ejecución. Para consideraciones sobre plataformas y aislamiento, consulta [Limitaciones conocidas](limitations.md) y [SECURITY.md](../../SECURITY.md) (en inglés).
+Kyanite se distribuye como un sistema de archivos raíz, que usa el kernel del anfitrión a través de su entorno de ejecución, y como imágenes x86_64 arrancables, que traen su propio kernel. Para consideraciones sobre plataformas y aislamiento, consulta [Limitaciones conocidas](limitations.md) y [SECURITY.md](../../SECURITY.md) (en inglés).

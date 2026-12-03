@@ -25,6 +25,21 @@ Kyanite 是一个最小化的 Linux 根文件系统，围绕少量基于 Rust �
 
 Init 在 Kyanite 环境中以 PID 1 运行。
 
+## 启动方式
+
+Kyanite 有两种启动方式：
+
+**在启动器（PRoot、容器）下启动。** 即上面描述的流程，内核由宿主提供。
+
+**从可启动的 x86_64 镜像启动（虚拟机或真实 PC）。**
+
+1. 固件（BIOS 或 UEFI）从 `KYBOOT` 分区启动 GRUB。
+2. GRUB 加载 Alpine 的内核和 initramfs，并将 ext4 分区 `kyroot` 挂载为根文件系统。
+3. 内核以 PID 1 启动 `boot-init`。它先运行一次 `hw-setup`（加载驱动、通过 DHCP 配置有线网络、设置控制台键盘布局），然后用 `kyanite-init` 替换自身。
+4. 此后的流程与上面相同：init 启动 Brush。
+
+live ISO 使用另一个 initramfs：它会查找启动介质，从 squashfs 加载根文件系统，并把更改保存在内存中。ISO 还带有安装程序（一个小型 Alpine 层），可以清除磁盘、与 Windows 并存安装，或安装到你选定的分区。
+
 ## 主要组件
 
 | 组件 | 职责 |
@@ -34,7 +49,7 @@ Init 在 Kyanite 环境中以 PID 1 运行。
 | uutils coreutils | 常用命令行工具 |
 | `kpkg` | 软件包索引、依赖解析、软件包安装和基础系统更新 |
 | glibc 运行时 | 为 Debian 软件包提供运行时支持 |
-| `vim-tiny` | 最小的、与 vi 兼容的编辑器 |
+| `kvi` | 来自 [uutils-extra](https://github.com/StringManolo/uutils-extra) 的轻量级 vi 风格编辑器。`vi`、`vim`、`ex` 和 `view` 通过 `kvi-wrapper` 指向它；安装 Debian 的 `vim` 软件包会替换它们 |
 
 ## musl 与 glibc
 
@@ -56,4 +71,4 @@ Kyanite 基础系统的更新与普通的 Debian 软件包升级是分开的。�
 
 ## 运行模型
 
-Kyanite 目前以根文件系统的形式分发，并通过其运行环境使用宿主内核。关于平台和隔离方面的考虑，请参见[已知限制](limitations.md)和 [SECURITY.md](../../SECURITY.md)（英文）。
+Kyanite 以根文件系统的形式分发（通过其运行环境使用宿主内核），也以可启动的 x86_64 镜像形式分发（自带内核）。关于平台和隔离方面的考虑，请参见[已知限制](limitations.md)和 [SECURITY.md](../../SECURITY.md)（英文）。

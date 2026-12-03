@@ -4,11 +4,22 @@
 
 ## 运行时与平台
 
-- Kyanite 以根文件系统的形式分发，目前不包含自己的内核。
-- 当前运行时使用 PRoot，并与宿主共享内核。
+- Kyanite 以两种形式分发：
+  - **根文件系统压缩包**（`aarch64`、`x86_64`、`armv7`）。不含内核，使用宿主内核运行，通常通过 PRoot（Android、Termux）或容器。
+  - **可启动的 x86_64 镜像**（虚拟机磁盘、硬件磁盘镜像和 live ISO）。包含取自 Alpine 的 Linux 内核和 initramfs（`lts`，虚拟机套装也可用 `virt`），以及 GRUB。参见 [x86_64 镜像](x86_64-images.md)。
+- 在可启动镜像中，内核、initramfs 和内核模块位于 Kyanite 基础系统文件之外。`kpkg upgrade` 不会更新它们，需要使用新的镜像。
 - 该 rootfs 已通过 [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android) 测试。
-- `proot-distro`、QEMU 和 udocker 仍需进一步测试。
+- `proot-distro` 和 udocker 仍需进一步测试。
 - 在 Android 8 及更高版本上，应用可能无法读取 `/proc` 下的某些文件。启动器可能需要绑定替代文件。
+
+## x86_64 镜像
+
+- 安装程序尚未在真实硬件上测试，它可能会清除整个磁盘。
+- 不支持 Secure Boot：引导程序和内核均未签名。
+- 目前只会自动配置有线以太网（DHCP），尚不支持 Wi-Fi。
+- 只存在 `root` 用户。
+- Kyanite 的 init 不读取 `/etc/fstab`，因此没有交换分区和额外的挂载点。
+- 镜像基于根文件系统最近一次发布的版本构建，而不是当前提交。
 
 ## 包管理器
 
@@ -29,6 +40,6 @@ shell 兼容性，以及假定存在传统 `/bin/sh` 的软件包的行为，都
 
 ## 安全与隔离
 
-PRoot 不是虚拟机，也不是独立的内核级安全边界。Kyanite 环境与宿主共享内核，并依赖宿主启动器及其配置。
+当 Kyanite 通过 PRoot 运行时，它不是虚拟机，也不是独立的内核级安全边界：它与宿主共享内核，并依赖宿主启动器及其配置。可启动的 x86_64 镜像运行自己的内核，但尚未针对恶意环境进行加固或审计。
 
 有关威胁模型、防护措施和安全问题报告方式，请参见 [SECURITY.md](../../SECURITY.md)（英文）。

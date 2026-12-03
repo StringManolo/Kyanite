@@ -4,11 +4,22 @@ This page collects current implementation details that may affect compatibility 
 
 ## Runtime and platform
 
-- Kyanite is distributed as a root filesystem and does not currently include its own kernel.
-- The current runtime uses PRoot and shares the host kernel.
+- Kyanite is distributed in two forms:
+  - **Root filesystem archives** (`aarch64`, `x86_64`, `armv7`). They contain no kernel and run on the host kernel, typically through PRoot (Android, Termux) or a container.
+  - **Bootable x86_64 images** (virtual-machine disks, a hardware disk image and live ISOs). They include a Linux kernel and initramfs taken from Alpine (`lts`, or `virt` for the VM set), plus GRUB. See [x86_64 images](x86_64-images.md).
+- On the bootable images, the kernel, initramfs and kernel modules live outside the Kyanite base files. `kpkg upgrade` does not update them: a new image is needed.
 - The rootfs has been tested through [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android).
-- `proot-distro`, QEMU and udocker still need further testing.
+- `proot-distro` and udocker still need further testing.
 - On Android 8 and later, some files under `/proc` may not be readable by applications. Launchers may need to bind replacement files.
+
+## x86_64 images
+
+- The installer has not been tested on real hardware yet. It can erase a whole disk.
+- Secure Boot is not supported: the bootloader and the kernel are not signed.
+- Only wired Ethernet is configured automatically (DHCP). Wi-Fi is not supported yet.
+- Only the `root` user exists.
+- Kyanite's init does not read `/etc/fstab`, so swap and extra mount points are not available.
+- The images are built from the latest published release of the root filesystem, not from the current commit.
 
 ## Package manager
 
@@ -29,6 +40,6 @@ Shell compatibility and the behavior of packages that assume a conventional `/bi
 
 ## Security and isolation
 
-PRoot is not a virtual machine or an independent kernel security boundary. The Kyanite environment shares the host kernel and depends on the host launcher and its configuration.
+When Kyanite runs under PRoot, it is not a virtual machine or an independent kernel security boundary: it shares the host kernel and depends on the host launcher and its configuration. The bootable x86_64 images run their own kernel, but they are not hardened or audited for hostile environments yet.
 
 See [SECURITY.md](../SECURITY.md) for the threat model, protections and security reporting instructions.

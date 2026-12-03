@@ -4,11 +4,22 @@ Esta página reúne detalles de implementación actuales que pueden afectar a la
 
 ## Runtime y plataforma
 
-- Kyanite se distribuye como un sistema de archivos raíz y actualmente no incluye su propio kernel.
-- El runtime actual usa PRoot y comparte el kernel del anfitrión.
+- Kyanite se distribuye de dos formas:
+  - **Archivos del sistema de archivos raíz** (`aarch64`, `x86_64`, `armv7`). No contienen kernel y se ejecutan con el kernel del anfitrión, normalmente mediante PRoot (Android, Termux) o un contenedor.
+  - **Imágenes x86_64 arrancables** (discos para máquinas virtuales, una imagen de disco para hardware e ISOs live). Incluyen un kernel de Linux y un initramfs tomados de Alpine (`lts`, o `virt` en el conjunto para VM), además de GRUB. Consulta [Imágenes x86_64](x86_64-images.md).
+- En las imágenes arrancables, el kernel, el initramfs y los módulos del kernel están fuera de los archivos de la base de Kyanite. `kpkg upgrade` no los actualiza: hace falta una imagen nueva.
 - El rootfs se ha probado a través de [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android).
-- `proot-distro`, QEMU y udocker todavía necesitan más pruebas.
+- `proot-distro` y udocker todavía necesitan más pruebas.
 - En Android 8 y posteriores, es posible que las aplicaciones no puedan leer algunos archivos de `/proc`. Puede que los lanzadores tengan que enlazar archivos sustitutos.
+
+## Imágenes x86_64
+
+- El instalador todavía no se ha probado en hardware real. Puede borrar un disco entero.
+- Secure Boot no está soportado: el gestor de arranque y el kernel no están firmados.
+- Solo la red por cable (Ethernet) se configura automáticamente (DHCP). El Wi-Fi todavía no está soportado.
+- Solo existe el usuario `root`.
+- El init de Kyanite no lee `/etc/fstab`, así que no hay swap ni puntos de montaje adicionales.
+- Las imágenes se construyen a partir de la última release publicada del sistema de archivos raíz, no del commit actual.
 
 ## Gestor de paquetes
 
@@ -29,6 +40,6 @@ La compatibilidad de la shell y el comportamiento de los paquetes que presuponen
 
 ## Seguridad y aislamiento
 
-PRoot no es una máquina virtual ni una barrera de seguridad de kernel independiente. El entorno de Kyanite comparte el kernel del anfitrión y depende del lanzador del anfitrión y de su configuración.
+Cuando Kyanite se ejecuta con PRoot, no es una máquina virtual ni una barrera de seguridad de kernel independiente: comparte el kernel del anfitrión y depende del lanzador del anfitrión y de su configuración. Las imágenes x86_64 arrancables ejecutan su propio kernel, pero todavía no están endurecidas ni auditadas para entornos hostiles.
 
 Consulta [SECURITY.md](../../SECURITY.md) (en inglés) para ver el modelo de amenazas, las protecciones y las instrucciones para informar de problemas de seguridad.

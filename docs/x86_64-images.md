@@ -2,7 +2,7 @@
 
 Kyanite also ships ready-to-use disk images for x86_64: PCs, virtual machines and Windows/Linux hosts. They are published in the GitHub release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest).
 
-For step-by-step instructions (VirtualBox, VMware, QEMU, Rufus and USB sticks), see the [installation guide](installation.md). Looking for the root filesystem archives (`aarch64` / `x86_64`) instead? See the [installation guide](installation.md).
+For step-by-step instructions (VirtualBox, VMware, QEMU, Rufus and USB sticks), see the [installation guide](installation.md). Looking for the root filesystem archives (`aarch64` / `x86_64` / `armv7`) instead? See the [installation guide](installation.md).
 
 > ⚠️ The installer included in the live ISO has **not been tested on real hardware yet** and can permanently delete all your files. If you do not know what you are doing, do not run it. Back up your data first.
 
@@ -16,6 +16,17 @@ For step-by-step instructions (VirtualBox, VMware, QEMU, Rufus and USB sticks), 
 | Write a USB stick with Rufus, **no** firmware included | `kyanite-x86_64.img.zip` |
 | Write a USB stick for a real PC, firmware **included** | `kyanite-x86_64-hw.img.zip` |
 | Get the typical Linux live CD (with an installer script) | `kyanite-x86_64-hw-live.iso` |
+
+## Two image sets
+
+| Set | For | Kernel | Firmware | Files |
+|---|---|---|---|---|
+| **VM** | VirtualBox, VMware, QEMU | Alpine `lts` (or `virt`, a smaller kernel for virtual machines only) | No | `.img`, `.vdi`, `.vmdk`, live ISO |
+| **Hardware** | Real PCs | Alpine `lts` | `linux-firmware` included | `-hw.img`, `-hw-live.iso` |
+
+Both sets boot in BIOS and UEFI mode, load the drivers of the detected hardware at boot and let you pick a console keyboard layout (es, de, fr, it, gb, pt, br-abnt2) from the GRUB menu. The live ISO includes an installer.
+
+In QEMU, use `-cpu max`: the default CPU model lacks instructions that some programs need (for example the editor).
 
 ## What you will see
 
@@ -46,16 +57,33 @@ The *hardware* image set is meant for real PCs and includes `linux-firmware`.
 
 ### Installing from the live system
 
-Run `/usr/local/sbin/kyanite-install`. It offers two options:
+Run `/usr/local/sbin/kyanite-install`. It offers three options:
 
 1. **Erase the whole disk** and install Kyanite (BIOS and UEFI).
-2. **Install alongside the existing system** (UEFI only, GPT disk, with an EFI System Partition and 2 GiB of free space). This keeps Windows and your data:
+2. **Install alongside the existing system.** This keeps Windows and your data. It needs 2 GiB of free space:
    - Shrink the Windows partition from Windows first (Disk Management).
    - If the disk is encrypted with BitLocker, suspend it first.
-   - Kyanite gets its own partition and reuses the existing EFI System Partition. The GRUB menu gets a "Windows" entry. You can also choose Windows or Kyanite from the firmware boot menu.
+   - Kyanite gets its own partition and the GRUB menu gets a "Windows" entry. You can also choose Windows or Kyanite from the firmware boot menu.
+   - **UEFI + GPT disk:** reuses the existing EFI System Partition. Boot the live system in UEFI mode.
+   - **BIOS + MBR disk:** needs a free primary partition slot and 1 MiB free before the first partition. GRUB goes to the MBR and chainloads Windows. Boot the live system in BIOS mode.
+3. **Manual.** You partition the disks yourself with `cfdisk`, then choose the system partition (formatted as ext4) and, on UEFI, the EFI System Partition (reused). On BIOS with a GPT disk, create a 1 MiB "BIOS boot" partition first.
+
+Swap and extra mount points are not offered yet: Kyanite's init does not read `/etc/fstab`.
+
+### Network
+
+Wired Ethernet is configured automatically with DHCP at boot (address, route and DNS).
+
+| Command | What it does |
+|---|---|
+| `kyanite-net` | Try again, for example after plugging in a USB network adapter |
+| `kyanite-net status` | Show addresses, default route and DNS servers |
+
+The kernel option `kyanite.net=off` disables the automatic setup.
 
 ### Not included
 
 - Secure Boot support.
-- Automatic network configuration (DHCP).
-- Dual boot with BIOS/MBR Windows.
+- Wi-Fi (only wired Ethernet is configured for now).
+- Users other than `root`.
+- Swap and extra mount points (init does not read `/etc/fstab`).
