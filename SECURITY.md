@@ -1,8 +1,10 @@
 # Security Policy
 
+Translations: [Español](SECURITY.es.md) · [Русский](SECURITY.ru.md) · [简体中文](SECURITY.zh-CN.md). If a translation differs from this English version, the English version prevails.
+
 ## Scope
 
-This document covers the components developed in this repository (`kyanite-init`, `kpkg` and the rootfs build pipeline) and how Kyanite assembles third-party components. Vulnerabilities in upstream projects (Brush, uutils coreutils, glibc, Debian packages) should be reported to those projects; please tell us as well if Kyanite ships an affected version.
+This document covers the components developed in this repository (`kyanite-init`, `kpkg`, the boot and installer scripts for the x86_64 images, and the rootfs and image build pipelines) and how Kyanite assembles third-party components. Vulnerabilities in upstream projects (Brush, uutils coreutils, glibc, the Alpine kernel and firmware, Debian packages) should be reported to those projects; please tell us as well if Kyanite ships an affected version.
 
 ## Reporting a vulnerability
 
@@ -12,7 +14,9 @@ Use GitHub's private reporting: go to the **Security** tab of the repository and
 
 - A description of the issue and its impact
 - Steps to reproduce, or a proof of concept
-- Affected version, architecture and environment (for example, proot on Android)
+- Affected version, architecture and environment (for example, proot on Android, or a bootable x86_64 image in a virtual machine)
+
+This is the only reporting channel, and no response or fix times are promised.
 
 ## Security goals
 
@@ -23,11 +27,21 @@ Use GitHub's private reporting: go to the **Security** tab of the repository and
 
 ## Threat model
 
-Kyanite currently runs as a root filesystem under `proot` (for example in Termux). Be aware of what that implies:
+Kyanite runs in two kinds of environments. Their security properties are very different.
+
+**Root filesystem under `proot` (for example in Termux) or in a container.** Be aware of what that implies:
 
 - `proot` is a compatibility layer based on `ptrace`, not a security boundary. Kyanite does not add isolation between the rootfs and the host user's other data.
 - The "root" user inside the rootfs is not real root on the host.
 - Kyanite's protections focus on the integrity of what gets installed into the rootfs and on reducing memory-safety bugs in the base userland.
+
+**Bootable x86_64 images (virtual machines and real PCs).** Kyanite runs its own kernel, but the images are not hardened yet:
+
+- The console starts a root shell directly. There is no login prompt or password, and `root` is the only user. Anyone with access to the console has full control. Login and users are planned before 1.0.
+- Secure Boot is not supported: the bootloader and the kernel are not signed.
+- The kernel, initramfs, kernel modules and firmware come from Alpine and live outside the files managed by `kpkg`. `kpkg upgrade` does not update them, so kernel security fixes require a new image.
+- The installer in the live ISO can erase whole disks and has not been tested on real hardware yet.
+- The disks are not encrypted.
 
 Running Rust code reduces whole classes of memory-safety bugs; it does not make a program free of vulnerabilities (logic errors, unsafe blocks and dependencies still matter).
 
@@ -72,12 +86,31 @@ Base system updates:
 - The archive is unpacked into a staging directory on the same filesystem with the same restricted extraction used for packages, and every file is re-checked against the manifest before it replaces its target.
 - Files are replaced atomically; the version marker is written last, so an interrupted update resumes on the next `kpkg upgrade`. Files you modified are never overwritten (the new version is saved as `<file>.kyanite-new`), and files owned by `kpkg` packages are skipped.
 
+## Build pipelines and images
+
+Root filesystem (`build-rootfs.yml`):
+
+- The Ed25519 signature of the checksum is generated only for `vX.Y.Z` release tags. Archives from other builds are neither signed nor updatable.
+
+Bootable images (`build-image.yml`, manual):
+
+- The images are built from the latest published release of the x86_64 root filesystem, not from the current commit. The workflow checks the `.sha256` of that archive, but it does not verify the Ed25519 signature, and if the `.sha256` file is missing it only prints a warning and continues.
+- The kernel, initramfs, modules and firmware are installed with Alpine's `apk`, which verifies packages with Alpine's signing keys. Kyanite does not pin or review those packages.
+- The published image files (`.img`, `.vdi`, `.vmdk`, `.iso`) do not have a checksum or signature of their own yet.
+
 ## Known limitations
 
 These are known gaps, tracked in the project roadmap.
 
 | Limitation | Impact | Status |
 |---|---|---|
+| The console of the bootable images starts a root shell with no login or password; `root` is the only user | Anyone with console access (or access to the virtual machine's console) has full control | Open (login and users planned before 1.0) |
+| Secure Boot is not supported | The bootloader and kernel are not signed, so the boot chain is not protected against tampering | Open |
+| Disks of the bootable images are not encrypted | Anyone with physical access to the disk can read its contents | Open |
+| The installer can erase whole disks and has not been tested on real hardware | Possible data loss | Open (testing in progress) |
+| Kernel, initramfs, modules and firmware are not updated by `kpkg upgrade` | Kernel security fixes require a new image | Open |
+| Published image files have no checksum or signature | A downloaded image cannot be authenticated | Open |
+| `build-image.yml` verifies only the SHA256 of the rootfs and only warns when it is missing | A tampered rootfs could end up inside an image | Open |
 | `--mirror` accepts `http://` URLs | Metadata is signed, so a network attacker cannot forge packages, but can read what you download and can withhold updates (a stale index is detected only through the `Valid-Until` and date checks). Prefer HTTPS | Open |
 | Key expiry and revocation are not checked | A compromised or retired Debian archive key stays trusted until the keyring shipped in the rootfs is updated | Open |
 | The base-update signing key lives in a GitHub Actions secret | Someone who compromises the repository's workflows or secrets can sign a malicious release | Open |
@@ -88,15 +121,15 @@ These are known gaps, tracked in the project roadmap.
 | `env` comes from GNU coreutils (glibc build) rather than a Rust implementation | Small C component in the base system | Planned |
 | `/etc/kpkg/assume-installed` is trusted | Anyone who can write the file can make `kpkg` skip dependencies | By design |
 | Not all files of the rootfs have been audited yet | Unknown issues may remain | Planned |
-| Preinstalled components (statically linked musl binaries, `libc6`, `vim-tiny`, ...) are not updated by `kpkg upgrade` | Fixes for bundled components require a new signed rootfs release | Mitigated (base updates), but a release must be published |
+| Preinstalled components (statically linked musl binaries, `libc6`, `kvi`, ...) are not updated by `kpkg upgrade` | Fixes for bundled components require a new signed rootfs release | Mitigated (base updates), but a release must be published |
 
 ## Supported versions
 
-Kyanite is pre-1.0. Security fixes are applied to the `main` branch and published in the next release; older releases are not patched.
+Kyanite is pre-1.0. Security fixes are applied to the `main` branch and published in the next release; older releases are not patched. Bootable images are not updated in place: a fix that touches the kernel or the boot files requires building a new image.
 
 ## Verifying releases
 
-Every release archive has a matching `.sha256` file and an Ed25519 signature of it:
+Every root filesystem release archive has a matching `.sha256` file and an Ed25519 signature of it:
 
 ```sh
 sha256sum -c kyanite-rootfs-<arch>.tar.xz.sha256
@@ -109,3 +142,5 @@ openssl pkeyutl -verify -pubin -inkey release.pub.der -keyform DER -rawin \
 ```
 
 The `.sha256` guards against corruption; the signature authenticates it. `kpkg upgrade` performs both checks automatically before applying a base update.
+
+The bootable image files are not signed yet (see the known limitations above).

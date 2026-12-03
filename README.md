@@ -99,7 +99,7 @@ Want to know how the pieces fit together? Read the [architecture guide](docs/arc
 
 ## Security
 
-Security is an important design goal. [SECURITY.md](SECURITY.md) (in English) describes the threat model, the protections already in place, known gaps and how to report a vulnerability.
+Security is an important design goal. [SECURITY.md](SECURITY.md) describes the threat model, the protections already in place, known gaps and how to report a vulnerability. Translations: [Español](SECURITY.es.md), [Русский](SECURITY.ru.md), [简体中文](SECURITY.zh-CN.md).
 
 ## Contributing
 

@@ -99,7 +99,7 @@ kpkg add curl
 
 ## 安全
 
-安全是项目的重要设计目标。[SECURITY.md](SECURITY.md)（英文）介绍了威胁模型、已实现的防护措施、已知缺口以及如何报告漏洞。
+安全是项目的重要设计目标。[SECURITY.zh-CN.md](SECURITY.zh-CN.md) 介绍了威胁模型、已实现的防护措施、已知缺口以及如何报告漏洞。英文原版见 [SECURITY.md](SECURITY.md)。
 
 ## 参与贡献
 

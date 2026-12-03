@@ -99,7 +99,7 @@ La [guía de uso](docs/es/usage.md) y la [guía de kpkg](docs/es/kpkg.md) tienen
 
 ## Seguridad
 
-La seguridad es un objetivo importante del diseño. [SECURITY.md](SECURITY.md) (en inglés) describe el modelo de amenazas, las protecciones ya implementadas, las carencias conocidas y cómo informar de una vulnerabilidad.
+La seguridad es un objetivo importante del diseño. [SECURITY.es.md](SECURITY.es.md) describe el modelo de amenazas, las protecciones ya implementadas, las carencias conocidas y cómo informar de una vulnerabilidad. La versión de referencia está en inglés: [SECURITY.md](SECURITY.md).
 
 ## Contribuir
 
