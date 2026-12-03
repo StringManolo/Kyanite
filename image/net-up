@@ -41,6 +41,9 @@ for p in $($BB cat "$CMDLINE"); do
 done
 
 $BB mkdir -p "$RUN"
+# udhcpc sends and receives DHCP packets through AF_PACKET sockets. In Alpine kernels that is the af_packet
+# module, which no hardware alias pulls in, so it has to be loaded explicitly (no-op when built in).
+$BB modprobe af_packet 2>/dev/null
 started=""
 for d in "$SYSNET"/*; do
   i=${d##*/}

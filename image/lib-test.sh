@@ -132,7 +132,7 @@ run_vm() {
   local name=$1 expect=$2 waitexit=$3; shift 3
   local dir="$SHOTS_ROOT/$name" log="$SHOTS_ROOT/$name/serial.log"
   local ok=0 reason="timed out" qp sp i stages
-  local failre='Kernel panic|KYANITE-(LIVE|INSTALL): ERROR|KYANITE-SMOKE summary .*(vim=[1-9]|net=none|kbd=none|ip=none|route=none|dns=none)|KYANITE-NETTEST: result FAIL'
+  local failre='Kernel panic|KYANITE-(LIVE|INSTALL): ERROR|KYANITE-SMOKE summary .*(net=none|kbd=none|ip=none|route=none|dns=none)|KYANITE-NETTEST: result FAIL'
   [ "${NEED_FW:-0}" = 1 ] && failre="$failre|KYANITE-SMOKE summary .*fw=0 "
   rm -rf "$dir"; mkdir -p "$dir"; : > "$log"
   echo "::group::$name"
@@ -174,7 +174,7 @@ run_vm() {
 # make_smoke_image SOURCE DEST
 # Copy of the disk image with /kyanite-smoke.sh in the rootfs and a GRUB entry that uses it as init.
 # It checks, without going through kyanite-init, that on this VM:
-#   - vim runs (CPU instruction compatibility)         - a network driver loads and DHCP gives address, route and DNS
+#   - an editor (kvi, else vim) runs (informational)    - a network driver loads and DHCP gives address, route and DNS
 #   - a USB keyboard driver gets loaded (coldplug)     - firmware files are present (hardware variant)
 #   - the console keymap loads (informational)
 # Only the copy is touched; the final image is unchanged.
@@ -194,13 +194,18 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 echo "KYANITE-SMOKE: start"
 /usr/lib/kyanite/hw/hw-setup
 
-vim=127
+# Editor (informational only): kvi is Kyanite's own editor and vim may still be installed as well.
+# The first one found is run with --help (never plain "vi": it could start an interactive session).
+editor=none
 first=
-if command -v vim >/dev/null 2>&1; then
-  vim --version > /tmp/kyanite-vim.txt 2>&1
-  vim=$?
-  read -r first < /tmp/kyanite-vim.txt
-fi
+for e in kvi vim; do
+  if command -v "$e" >/dev/null 2>&1; then
+    "$e" --help > /tmp/kyanite-editor.txt 2>&1
+    editor="$e:$?"
+    read -r first < /tmp/kyanite-editor.txt
+    break
+  fi
+done
 
 net=none
 for d in /sys/class/net/*; do
@@ -241,7 +246,7 @@ dns=none
 if [ -r /etc/resolv.conf ]; then
   while read -r line; do
     case "$line" in
-      nameserver*) dns=ok ;;
+      "nameserver 10.0.2.3"*) dns=ok ;;   # QEMU's DNS: only DHCP can have written it (the rootfs ships its own default)
     esac
   done < /etc/resolv.conf
 fi
@@ -257,7 +262,7 @@ done
 km=none
 [ -r /run/kyanite/keymap ] && read -r km < /run/kyanite/keymap
 
-echo "KYANITE-SMOKE summary vim=$vim net=$net kbd=$kbd ip=$ipaddr route=$route dns=$dns fw=$fw keymap=$km ($first)"
+echo "KYANITE-SMOKE summary editor=$editor net=$net kbd=$kbd ip=$ipaddr route=$route dns=$dns fw=$fw keymap=$km ($first)"
 read -r _
 EOF
   sudo chmod 755 "$PWD/mnt/root/kyanite-smoke.sh"

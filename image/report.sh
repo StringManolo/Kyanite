@@ -99,10 +99,12 @@ clean() { sed 's/\x1b\[[0-9;?=<>]*[A-Za-z]//g; s/\x1b[()][A-Za-z0-9]//g; s/\x1b[
         echo
       fi
       if [ -f "$ROOT/$name/serial.log" ]; then
-        echo "End of the serial console:"
+        echo "End of the serial console (last lines):"
         echo
         echo '```'
-        tail -n 25 "$ROOT/$name/serial.log" | clean
+        taillines=25
+        if [ "$status" != ok ]; then taillines=120; fi   # failed cases: more context (e.g. the end of a verbose curl)
+        tail -n "$taillines" "$ROOT/$name/serial.log" | clean
         echo '```'
       fi
       echo "</details>"

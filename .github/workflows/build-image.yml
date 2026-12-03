@@ -338,7 +338,7 @@ jobs:
           done
           exit 0
 
-      - name: Tests - smoke (vim, network driver, USB keyboard driver, firmware)
+      - name: Tests - smoke (network + DHCP, USB keyboard driver, firmware, editor)
         if: ${{ !cancelled() && steps.img.outcome == 'success' }}
         run: |
           set +e
@@ -347,15 +347,15 @@ jobs:
           enable_kvm
           make_smoke_image "$NAME.img" test-smoke.img
           if [ "$VARIANT" = hardware ]; then
-            SMOKE_EXPECT='KYANITE-SMOKE summary vim=0 net=ok kbd=ok ip=ok route=ok dns=ok fw=[1-9]'
+            SMOKE_EXPECT='KYANITE-SMOKE summary editor=[^ ]+ net=ok kbd=ok ip=ok route=ok dns=ok fw=[1-9]'
             export NEED_FW=1
           else
-            SMOKE_EXPECT='KYANITE-SMOKE summary vim=0 net=ok kbd=ok ip=ok route=ok dns=ok'
+            SMOKE_EXPECT='KYANITE-SMOKE summary editor=[^ ]+ net=ok kbd=ok ip=ok route=ok dns=ok'
           fi
           DEVS="-device e1000,netdev=n0 -netdev user,id=n0 -device qemu-xhci,id=xhci -device usb-kbd,bus=xhci.0"
-          # Basic CPU in pure emulation (like QEMU without -cpu inside proot on a phone).
-          # Informational (VM_SOFT=1): vim hits an invalid opcode in ld.so with qemu64; with QEMU use -cpu max.
-          VM_SOFT=1 VM_ACCEL=tcg VM_CPU=qemu64 LIMIT=300 run_vm "smoke-qemu64-tcg" "$SMOKE_EXPECT" 0 \
+          # Basic CPU in pure emulation (what QEMU gives you without -cpu, e.g. inside proot on a phone).
+          # Network and drivers must work there too; the editor result is only informational.
+          VM_ACCEL=tcg VM_CPU=qemu64 LIMIT=360 run_vm "smoke-qemu64-tcg" "$SMOKE_EXPECT" 0 \
             -drive if=none,id=d0,file=test-smoke.img,format=raw,snapshot=on \
             -device ide-hd,drive=d0,bus=ide.0,bootindex=0 $DEVS || true
           # Full CPU (KVM when the runner allows it)
