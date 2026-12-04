@@ -26,7 +26,7 @@ This page collects current implementation details that may affect compatibility 
 - `kpkg` does not execute Debian maintainer scripts (`preinst`, `postinst`, `prerm`, `postrm`). Packages that require those actions need a Kyanite hook or manual setup.
 - `Recommends` and `Suggests` are not installed automatically.
 - Preinstalled base components are updated through Kyanite releases rather than ordinary package upgrades.
-- The build currently obtains some runtime components from the Ubuntu build environment while `kpkg` installs packages from Debian stable. Their versions may differ.
+- The glibc runtime in the rootfs is taken from Debian stable when the rootfs is built. `kpkg` treats it as installed and does not update it, so it changes only with a new Kyanite release.
 
 ## Certificates
 

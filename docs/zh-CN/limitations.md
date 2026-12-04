@@ -26,7 +26,7 @@
 - `kpkg` 不会执行 Debian 维护者脚本（`preinst`、`postinst`、`prerm`、`postrm`）。需要这些操作的软件包需要 Kyanite 钩子或手动设置。
 - `Recommends` 和 `Suggests` 不会自动安装。
 - 预装的基础组件通过 Kyanite 发布版更新，而不是通过普通的软件包升级。
-- 目前的构建从 Ubuntu 构建环境获取部分运行时组件，而 `kpkg` 从 Debian stable 安装软件包，二者的版本可能不同。
+- rootfs 中的 glibc 运行时在构建 rootfs 时取自 Debian stable。`kpkg` 视其为已安装且不会更新，因此它只会随 Kyanite 的新发布而变化。
 
 ## 证书
 

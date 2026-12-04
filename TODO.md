@@ -3,7 +3,7 @@
 ### Investigate
 - ~~Check why x86 build is double the size of arm~~
 - ~~Qemu error: tcsetpgrp(0, 166) FALLO: Not a tty (os error 25)~~
-- ~~Also fix tty on qemu~~ (Tty error did come back (terminal scroll and terminal size is not detected properly), no idea why, working settings on proot:
+- ~~Also fix tty on qemu~~ (Error did come back, no idea why, working settings:
 ```
 root@kyanite:~ # stty -a
 speed 8035720 baud; rows 55; columns 80; line = 0;
@@ -21,8 +21,8 @@ echoke -flusho -extproc
 
 - Upgrade don't apply cleanly to init component (add option to 'force' to don't generate '-new' files for core components when specified on the update patch)
 - ~~Test if base apk updates work for arm32 (or it downloads the arm64 rootfs)~~
-- Sometimes the terminal (same error as the Tty error, duplicated here with more detail) inserts a line break randomly when pressing a key. (This is a problem either with brush, or with the init system. Should find how to reproduce the bug and swap brush for bash to check where the problem is at) UPDATE: Need to reproduce in Redmi Note 14.
-- kpkg error when manually cancelling a software install: /var/lib/kpkg/lock (need to manually delete to fix)
+- Sometimes the terminal insters a line break randomly when pressing a key. (This is a problem either with brush, or with the init system. Should find how to reproduce the bug and swap brush for bash to check where the problem is at) UPDATE: Need to reproduce in Redmi Note 14.
+- kpkg error when manually cancelling a software install: /var/lib/kpkg/lock
 - Full kernel in user space (middleground between proot and qemu)
 
 ### Security
@@ -77,7 +77,6 @@ echoke -flusho -extproc
 - ~~Test on proot distro (pr to termux distros?)~~ (Need docker versions on docker hub)
 - Test sh and env bash scripts (needs some thinking here about glue by default by allowing user to swap to bash, maybe a security warning with a list of options build into Kpkg)
 - /bin/sh points to the init directory. Any Debian package with #!/bin/sh would launch the init directory instead of a shell. That's why the MOTD runs its scripts with /bin/brush. A future solution is to have the init directory, if it's not PID 1, execute brush with the received arguments.
-- The workflow uses Ubuntu packages, not Debian. It runs on ubuntu-latest, and `apt-get download` downloads Ubuntu's glibc, but `kpkg` installs from Debian stable. If Debian stable has a newer version of glibc, there might be incompatibilities. The solution would be to build it inside a `debian:stable` container.
 - Program nightly releases when any core dependency updates (requires tracking)
 
 ### Size

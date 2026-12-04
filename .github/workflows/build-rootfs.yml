@@ -332,66 +332,24 @@ jobs:
           esac
 
           # --------------------------------------------------------
-          # 7.4 Download glibc runtime + PCRE2 (needed by libselinux)
+          # 7.4 Download glibc runtime from Debian stable
           # --------------------------------------------------------
 
-          echo "Downloading glibc runtime ($DEBIAN_ARCH)..."
+          # The glibc runtime (and env) come from Debian stable, the same suite
+          # kpkg installs packages from, downloaded inside a debian:stable-slim
+          # container. They no longer come from the Ubuntu CI runner.
 
-          if [ "$DEBIAN_ARCH" != "amd64" ]; then
-            sudo dpkg --add-architecture "$DEBIAN_ARCH"
-            CODENAME="$(. /etc/os-release && echo "$VERSION_CODENAME")"
-
-            # El mirror principal de Ubuntu solo sirve amd64: se limita para
-            # que apt no pida arm64/armhf alli (daria 404).
-            if [ -f /etc/apt/sources.list.d/ubuntu.sources ] \
-               && ! grep -q '^Architectures:' /etc/apt/sources.list.d/ubuntu.sources; then
-              sudo sed -i '/^Types: deb/a Architectures: amd64' /etc/apt/sources.list.d/ubuntu.sources
-            fi
-
-            # Los paquetes arm/arm64 de Ubuntu viven en ports.ubuntu.com
-            sudo tee /etc/apt/sources.list.d/ports.sources > /dev/null <<EOF
-          Types: deb
-          URIs: http://ports.ubuntu.com/ubuntu-ports
-          Suites: $CODENAME $CODENAME-updates
-          Components: main universe
-          Architectures: arm64 armhf
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-          EOF
-            sudo apt-get update -qq
-          fi
+          echo "Downloading glibc runtime from Debian stable ($DEBIAN_ARCH)..."
 
           mkdir deb_extract
+          docker run --rm \
+            -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+            -v "$PWD/tools/fetch-debian-runtime.sh:/fetch.sh:ro" \
+            -v "$PWD/deb_extract:/out" \
+            debian:stable-slim \
+            bash /fetch.sh "$DEBIAN_ARCH" /out
+
           cd deb_extract
-
-          PCRE2_PACKAGE=""
-
-          if [ "$DEBIAN_ARCH" = "amd64" ]; then
-            apt-get download libc6 libgcc-s1
-            apt-get download libacl1 libselinux1
-            if apt-get download libpcre2-8-0; then
-              PCRE2_PACKAGE=libpcre2-8-0
-            elif apt-get download libpcre2-8-0t64; then
-              PCRE2_PACKAGE=libpcre2-8-0t64
-            else
-              echo "::error::Could not download PCRE2 for amd64"
-              exit 1
-            fi
-          else
-            A="$DEBIAN_ARCH"
-            apt-get download "libc6:$A" "libgcc-s1:$A"
-            apt-get download "gnu-coreutils:$A" || apt-get download "coreutils:$A"
-            for lib in libacl1 libselinux1; do
-              apt-get download "${lib}:$A" || apt-get download "${lib}t64:$A"
-            done
-            if apt-get download "libpcre2-8-0:$A"; then
-              PCRE2_PACKAGE=libpcre2-8-0
-            elif apt-get download "libpcre2-8-0t64:$A"; then
-              PCRE2_PACKAGE=libpcre2-8-0t64
-            else
-              echo "::error::Could not download PCRE2 for $A"
-              exit 1
-            fi
-          fi
 
           # --------------------------------------------------------
           # 7.5 Extract Debian packages
@@ -401,6 +359,19 @@ jobs:
             echo "  $deb -> arch: $(dpkg-deb -f "$deb" Architecture)"
             dpkg-deb -x "$deb" .
           done
+
+          echo "glibc runtime from Debian stable: $(dpkg-deb -f "$(ls libc6_*.deb | head -n1)" Version)"
+
+          # Packages kpkg must treat as already installed (they ship in this rootfs).
+          # The list comes from the .deb files actually used, with the names they
+          # provide, so it always matches the Debian release the libraries came from
+          # (for example libselinux1 or libselinux1t64).
+          mkdir -p "../$ARCH_DIR/etc/kpkg"
+          for deb in *.deb; do
+            dpkg-deb -f "$deb" Package
+            dpkg-deb -f "$deb" Provides | tr ',' '\n' | sed 's/([^)]*)//g; s/[[:space:]]//g'
+          done | grep -v '^$' | sort -u > "../$ARCH_DIR/etc/kpkg/assume-installed"
+          echo "assume-installed:"; sed 's/^/  /' "../$ARCH_DIR/etc/kpkg/assume-installed"
 
           # --------------------------------------------------------
           # 7.6 Install multiarch libraries
@@ -415,23 +386,6 @@ jobs:
           if [ -d "usr/lib/$LIB_PREFIX" ]; then
             cp -a "usr/lib/$LIB_PREFIX/." "../$ARCH_DIR/usr/lib/"
           fi
-
-          # --------------------------------------------------------
-          # 7.6a Verify PCRE2 runtime library
-          # --------------------------------------------------------
-
-          echo "Verifying PCRE2 runtime library..."
-
-          PCRE2_PATH="$(find "../$ARCH_DIR" -name 'libpcre2-8.so.0*' -print -quit)"
-
-          if [ -z "$PCRE2_PATH" ] || [ ! -e "$PCRE2_PATH" ]; then
-            echo "::error::libpcre2-8.so.0 is missing from the rootfs"
-            find . -name 'libpcre2*' -ls || true
-            find "../$ARCH_DIR" -name 'libpcre2*' -ls || true
-            exit 1
-          fi
-
-          echo "PCRE2 installed: $PCRE2_PATH"
 
           # --------------------------------------------------------
           # 7.6b Install vi (vim-tiny) and the terminfo database
@@ -529,30 +483,16 @@ jobs:
 
           echo "Installing env..."
 
-          if [ "$DEBIAN_ARCH" != "amd64" ]; then
-
-            if [ -f usr/bin/env ]; then
-              cp -L usr/bin/env "../$ARCH_DIR/usr/bin/env"
-
-            elif [ -f usr/bin/gnuenv ]; then
-              cp -L usr/bin/gnuenv "../$ARCH_DIR/usr/bin/env"
-
-            else
-              echo "ERROR: env/gnuenv not found in the coreutils package ($DEBIAN_ARCH)"
-              ls -la usr/bin/ | head -50
-              exit 1
-            fi
-
+          if [ -f usr/bin/env ]; then
+            install -m 0755 usr/bin/env "../$ARCH_DIR/usr/bin/env"
+          else
+            echo "ERROR: usr/bin/env not found in the Debian coreutils package ($DEBIAN_ARCH)"
+            ls -la usr/bin/ | head -50
+            exit 1
           fi
 
           cd ..
           rm -rf deb_extract
-
-          # AMD64 env comes from the native Ubuntu runner.
-
-          if [ "$DEBIAN_ARCH" = "amd64" ]; then
-            install -m 0755 /usr/bin/env "$ARCH_DIR/usr/bin/env"
-          fi
 
           # --------------------------------------------------------
           # 7.10 Verify dynamic linker
@@ -565,6 +505,42 @@ jobs:
           if [ "$DEBIAN_ARCH" = "amd64" ]; then
             test -L "$ARCH_DIR/lib64/$LOADER_NAME"
             test -e "$ARCH_DIR/lib64/$LOADER_NAME"
+          fi
+
+          # --------------------------------------------------------
+          # 7.10b Verify shared-library dependencies
+          # --------------------------------------------------------
+
+          # Every shared library that env or a library of the glibc runtime needs
+          # must exist inside the rootfs. This catches a missing dependency (for
+          # example a package renamed in a new Debian release) at build time.
+
+          echo "Checking shared-library dependencies..."
+
+          MISSING=0
+          while IFS= read -r ELF; do
+            for NEED in $(readelf -d "$ELF" 2>/dev/null | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+              if [ ! -e "$ARCH_DIR/lib/$NEED" ] && [ ! -e "$ARCH_DIR/usr/lib/$NEED" ]; then
+                echo "::error::$ELF needs $NEED, which is not in the rootfs"
+                MISSING=1
+              fi
+            done
+          done < <(
+            echo "$ARCH_DIR/usr/bin/env"
+            find -L "$ARCH_DIR/lib" "$ARCH_DIR/usr/lib" -maxdepth 1 -type f -name '*.so*'
+          )
+
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
+
+          # On x86_64 the runner can run the result: env must start with the
+          # Debian glibc, using the rootfs loader and libraries only.
+          if [ "$DEBIAN_ARCH" = "amd64" ]; then
+            "$ARCH_DIR/lib/$LOADER_NAME" \
+              --library-path "$PWD/$ARCH_DIR/lib:$PWD/$ARCH_DIR/usr/lib" \
+              "$ARCH_DIR/usr/bin/env" true
+            echo "env runs with the Debian glibc runtime"
           fi
 
           # --------------------------------------------------------
@@ -582,24 +558,7 @@ jobs:
 
           chmod 1777 "$ARCH_DIR/tmp"
 
-          # Paquetes que kpkg debe dar por instalados (ya vienen en este rootfs).
-          # Se incluyen tambien los nombres t64 (armhf y Debian/Ubuntu recientes).
-          mkdir -p "$ARCH_DIR/etc/kpkg"
-          #printf '%s\n' \
-          #  libc6 libgcc-s1 coreutils \
-          #  libacl1 libselinux1 \
-          #  libacl1t64 libselinux1t64 \
-          #  > "$ARCH_DIR/etc/kpkg/assume-installed"
-
-          printf '%s\n' \
-            libc6 libgcc-s1 coreutils \
-            libacl1 libselinux1 libacl1t64 libselinux1t64 \
-            "$PCRE2_PACKAGE" \
-            > "$ARCH_DIR/etc/kpkg/assume-installed"
-
-
-          # vim-tiny vim-common \
-          # LEGACY # libpcre2-8-0 libtinfo6 ncurses-base \
+          # /etc/kpkg/assume-installed was generated in 7.5 from the Debian packages used.
 
           # --------------------------------------------------------
           # 7.11a Debian archive keyring (kpkg: firma de repositorios)
