@@ -349,43 +349,17 @@ jobs:
             debian:stable-slim \
             bash /fetch.sh "$DEBIAN_ARCH" /out
 
-          cd deb_extract
-
           # --------------------------------------------------------
-          # 7.5 Extract Debian packages
+          # 7.5 Install the glibc runtime and env
           # --------------------------------------------------------
 
-          for deb in *.deb; do
-            echo "  $deb -> arch: $(dpkg-deb -f "$deb" Architecture)"
-            dpkg-deb -x "$deb" .
-          done
+          # Only the libraries that env and the glibc runtime really need are
+          # installed (read from the ELF headers), not everything downloaded.
+          # The script also writes /etc/kpkg/assume-installed.
+          bash tools/install-glibc-runtime.sh \
+            deb_extract "$ARCH_DIR" "$LIB_PREFIX" "$LOADER_NAME"
 
-          echo "glibc runtime from Debian stable: $(dpkg-deb -f "$(ls libc6_*.deb | head -n1)" Version)"
-
-          # Packages kpkg must treat as already installed (they ship in this rootfs).
-          # The list comes from the .deb files actually used, with the names they
-          # provide, so it always matches the Debian release the libraries came from
-          # (for example libselinux1 or libselinux1t64).
-          mkdir -p "../$ARCH_DIR/etc/kpkg"
-          for deb in *.deb; do
-            dpkg-deb -f "$deb" Package
-            dpkg-deb -f "$deb" Provides | tr ',' '\n' | sed 's/([^)]*)//g; s/[[:space:]]//g'
-          done | grep -v '^$' | sort -u > "../$ARCH_DIR/etc/kpkg/assume-installed"
-          echo "assume-installed:"; sed 's/^/  /' "../$ARCH_DIR/etc/kpkg/assume-installed"
-
-          # --------------------------------------------------------
-          # 7.6 Install multiarch libraries
-          # --------------------------------------------------------
-
-          echo "Installing multiarch libraries..."
-
-          if [ -d "lib/$LIB_PREFIX" ]; then
-            cp -a "lib/$LIB_PREFIX/." "../$ARCH_DIR/lib/"
-          fi
-
-          if [ -d "usr/lib/$LIB_PREFIX" ]; then
-            cp -a "usr/lib/$LIB_PREFIX/." "../$ARCH_DIR/usr/lib/"
-          fi
+          rm -rf deb_extract
 
           # --------------------------------------------------------
           # 7.6b Install vi (vim-tiny) and the terminfo database
@@ -434,33 +408,6 @@ jobs:
 
 
           # --------------------------------------------------------
-          # 7.7 Install the actual dynamic linker
-          # --------------------------------------------------------
-
-          echo "Locating dynamic linker: $LOADER_NAME"
-
-          # Do not copy a potentially broken absolute symlink.
-          # Locate the actual loader binary inside the extracted
-          # Debian packages and install it directly into /lib.
-
-          LOADER_SOURCE="$(
-            find . -type f -name "$LOADER_NAME" -print -quit
-          )"
-
-          if [ -z "$LOADER_SOURCE" ]; then
-            echo "ERROR: Dynamic linker not found: $LOADER_NAME"
-            echo "Available loader candidates:"
-            find . -name 'ld-linux*' -ls || true
-            exit 1
-          fi
-
-          echo "Found loader: $LOADER_SOURCE"
-
-          install -D -m 0755 \
-            "$LOADER_SOURCE" \
-            "../$ARCH_DIR/lib/$LOADER_NAME"
-
-          # --------------------------------------------------------
           # 7.8 AMD64 ELF interpreter compatibility
           # --------------------------------------------------------
 
@@ -471,28 +418,11 @@ jobs:
 
             ln -sfn \
               "../lib/$LOADER_NAME" \
-              "../$ARCH_DIR/lib64/$LOADER_NAME"
+              "$ARCH_DIR/lib64/$LOADER_NAME"
 
           fi
 
           # (armhf pide /lib/ld-linux-armhf.so.3, que ya queda instalado en 7.7)
-
-          # --------------------------------------------------------
-          # 7.9 Install env
-          # --------------------------------------------------------
-
-          echo "Installing env..."
-
-          if [ -f usr/bin/env ]; then
-            install -m 0755 usr/bin/env "../$ARCH_DIR/usr/bin/env"
-          else
-            echo "ERROR: usr/bin/env not found in the Debian coreutils package ($DEBIAN_ARCH)"
-            ls -la usr/bin/ | head -50
-            exit 1
-          fi
-
-          cd ..
-          rm -rf deb_extract
 
           # --------------------------------------------------------
           # 7.10 Verify dynamic linker
@@ -558,7 +488,7 @@ jobs:
 
           chmod 1777 "$ARCH_DIR/tmp"
 
-          # /etc/kpkg/assume-installed was generated in 7.5 from the Debian packages used.
+          # /etc/kpkg/assume-installed was written in 7.5 from the packages installed.
 
           # --------------------------------------------------------
           # 7.11a Debian archive keyring (kpkg: firma de repositorios)
