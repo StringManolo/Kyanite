@@ -148,7 +148,9 @@ fn log_brush_info() -> String {
 fn run_noninteractive_test() {
     log("--- TEST 1: brush -c (no interactivo) ---");
 
-    let script = "echo 'brush -c: OK'; pwd; /usr/bin/env >/dev/null && echo 'glibc env: OK'";
+    // glibc check: libc.so.6 is executable and prints its version. It runs through
+    // the real dynamic linker (/lib64/ld-linux-*), so it fails if the runtime is broken.
+    let script = "echo 'brush -c: OK'; pwd; for l in /usr/lib/libc.so.6 /lib/libc.so.6; do if [ -x $l ]; then $l >/dev/null && echo 'glibc: OK'; break; fi; done";
 
     let mut child = match Command::new(SHELL_PATH)
         .arg("-c")

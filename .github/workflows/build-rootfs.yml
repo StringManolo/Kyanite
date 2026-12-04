@@ -230,7 +230,7 @@ jobs:
 
           # uutils coreutils (Rust): ls, cat, cp, mv, rm, ... como applets de un binario multicall
           install -m 0755 "./coreutils-install/bin/coreutils" "$ARCH_DIR/usr/bin/coreutils"
-          UUTILS_APPLETS="arch b2sum base32 base64 basename basenc cat chgrp chmod chown cksum comm cp csplit cut date dd df dir dircolors dirname du echo expand expr factor false fmt fold groups head hostname id install join kill link ln logname ls md5sum mkdir mkfifo mknod mktemp mv nice nl nohup nproc numfmt od paste pathchk pr printenv printf ptx pwd readlink realpath rm rmdir seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stty sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink vdir wc whoami yes"
+          UUTILS_APPLETS="arch b2sum base32 base64 basename basenc cat chgrp chmod chown cksum comm cp csplit cut date dd df dir dircolors dirname du echo env expand expr factor false fmt fold groups head hostname id install join kill link ln logname ls md5sum mkdir mkfifo mknod mktemp mv nice nl nohup nproc numfmt od paste pathchk pr printenv printf ptx pwd readlink realpath rm rmdir seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stty sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink vdir wc whoami yes"
           for applet in $UUTILS_APPLETS; do
             ln -sfn coreutils "$ARCH_DIR/usr/bin/$applet"
           done
@@ -335,9 +335,9 @@ jobs:
           # 7.4 Download glibc runtime from Debian stable
           # --------------------------------------------------------
 
-          # The glibc runtime (and env) come from Debian stable, the same suite
-          # kpkg installs packages from, downloaded inside a debian:stable-slim
-          # container. They no longer come from the Ubuntu CI runner.
+          # The glibc runtime (libc6 and libgcc-s1) comes from Debian stable, the
+          # same suite kpkg installs packages from, downloaded inside a
+          # debian:stable-slim container. It does not come from the Ubuntu CI runner.
 
           echo "Downloading glibc runtime from Debian stable ($DEBIAN_ARCH)..."
 
@@ -350,12 +350,13 @@ jobs:
             bash /fetch.sh "$DEBIAN_ARCH" /out
 
           # --------------------------------------------------------
-          # 7.5 Install the glibc runtime and env
+          # 7.5 Install the glibc runtime
           # --------------------------------------------------------
 
-          # Only the libraries that env and the glibc runtime really need are
-          # installed (read from the ELF headers), not everything downloaded.
-          # The script also writes /etc/kpkg/assume-installed.
+          # Only libc6 and libgcc-s1 are part of the base: every Debian program
+          # needs them. Any other library is installed by kpkg together with the
+          # package that asks for it. The script also writes
+          # /etc/kpkg/assume-installed. (env is the uutils applet, not GNU env.)
           bash tools/install-glibc-runtime.sh \
             deb_extract "$ARCH_DIR" "$LIB_PREFIX" "$LOADER_NAME"
 
@@ -441,8 +442,8 @@ jobs:
           # 7.10b Verify shared-library dependencies
           # --------------------------------------------------------
 
-          # Every shared library that env or a library of the glibc runtime needs
-          # must exist inside the rootfs. This catches a missing dependency (for
+          # Every shared library that a library of the glibc runtime needs must
+          # exist inside the rootfs. This catches a missing dependency (for
           # example a package renamed in a new Debian release) at build time.
 
           echo "Checking shared-library dependencies..."
@@ -456,7 +457,6 @@ jobs:
               fi
             done
           done < <(
-            echo "$ARCH_DIR/usr/bin/env"
             find -L "$ARCH_DIR/lib" "$ARCH_DIR/usr/lib" -maxdepth 1 -type f -name '*.so*'
           )
 
@@ -464,13 +464,47 @@ jobs:
             exit 1
           fi
 
-          # On x86_64 the runner can run the result: env must start with the
-          # Debian glibc, using the rootfs loader and libraries only.
+          # On x86_64 the runner can run the result: a dynamically linked program
+          # of the runner must start using only the rootfs loader and libraries
+          # (that is, the Debian glibc).
           if [ "$DEBIAN_ARCH" = "amd64" ]; then
             "$ARCH_DIR/lib/$LOADER_NAME" \
               --library-path "$PWD/$ARCH_DIR/lib:$PWD/$ARCH_DIR/usr/lib" \
-              "$ARCH_DIR/usr/bin/env" true
-            echo "env runs with the Debian glibc runtime"
+              /usr/bin/true
+            echo "A dynamic program runs with the Debian glibc runtime"
+          fi
+
+          # --------------------------------------------------------
+          # 7.10c Verify env (uutils applet)
+          # --------------------------------------------------------
+
+          # /usr/bin/env must be the uutils applet. Debian scripts use it in
+          # their shebang (#!/usr/bin/env ...), so it is checked in more detail.
+
+          test "$(readlink "$ARCH_DIR/usr/bin/env")" = "coreutils"
+
+          if [ "$DEBIAN_ARCH" = "amd64" ]; then
+            COREUTILS="$PWD/$ARCH_DIR/usr/bin/coreutils"
+            ENVBIN="$PWD/$ARCH_DIR/usr/bin/env"
+
+            "$COREUTILS" --list | grep -qx env
+
+            # -i clears the environment, NAME=value sets it.
+            test "$(A=1 "$ENVBIN" -i B=2 "$COREUTILS" printenv B)" = "2"
+            test "$("$ENVBIN" -i B=2 "$COREUTILS" printenv A || true)" = ""
+
+            # -S splits a string into arguments (what "#!/usr/bin/env -S ..." uses).
+            test "$(A=1 "$ENVBIN" -S "$COREUTILS printenv A")" = "1"
+
+            # A real shebang that goes through env.
+            SHEBANG_TEST="$(mktemp)"
+            printf '#!%s -S %s echo shebang-ok\n' "$ENVBIN" "$COREUTILS" > "$SHEBANG_TEST"
+            chmod +x "$SHEBANG_TEST"
+            case "$("$SHEBANG_TEST")" in
+              shebang-ok*) echo "env (uutils) works, including shebangs" ;;
+              *) echo "::error::shebang through env failed"; rm -f "$SHEBANG_TEST"; exit 1 ;;
+            esac
+            rm -f "$SHEBANG_TEST"
           fi
 
           # --------------------------------------------------------

@@ -118,7 +118,6 @@ These are known gaps, tracked in the project roadmap.
 | Base updates have no automatic rollback | They are idempotent and resumable, but a bad release must be fixed by a newer one | Open |
 | Hooks cover only the packages that have one | Other packages that need setup may be left unconfigured; a package can also ship a file at a hook path, like any other file | Open |
 | Maintainer scripts are not executed | Not a vulnerability by itself, but packages may be left unconfigured | By design |
-| `env` comes from GNU coreutils (glibc build) rather than a Rust implementation | Small C component in the base system | Planned |
 | `/etc/kpkg/assume-installed` is trusted | Anyone who can write the file can make `kpkg` skip dependencies | By design |
 | Not all files of the rootfs have been audited yet | Unknown issues may remain | Planned |
 | Preinstalled components (statically linked musl binaries, `libc6`, `kvi`, ...) are not updated by `kpkg upgrade` | Fixes for bundled components require a new signed rootfs release | Mitigated (base updates), but a release must be published |

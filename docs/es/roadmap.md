@@ -29,7 +29,6 @@ Esta página resume áreas de posible trabajo futuro. No es un plan de publicaci
 
 - Revisar los archivos incluidos en el sistema de archivos raíz.
 - Seguir revisando el comportamiento de seguridad del gestor de paquetes y la selección de versiones de los repositorios.
-- Investigar un reemplazo en Rust para el componente GNU `env` que queda.
 - Revisar el equilibrio entre binarios musl estáticos y componentes enlazados dinámicamente.
 
 ## Tamaño y dependencias

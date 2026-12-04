@@ -24,10 +24,8 @@ echoke -flusho -extproc
 - Sometimes the terminal insters a line break randomly when pressing a key. (This is a problem either with brush, or with the init system. Should find how to reproduce the bug and swap brush for bash to check where the problem is at) UPDATE: Need to reproduce in Redmi Note 14.
 - kpkg error when manually cancelling a software install: /var/lib/kpkg/lock
 - Full kernel in user space (middleground between proot and qemu)
-- Review and manage/update core components like Alpine LTS kernel
 
 ### Security
-- Check for env replacement for a Rust version. (same for vi-tiny, prob build alternatice in uutils-extra)
 - Improve all files 1 by 1.
 - Make sure last security patches of kpkg overide stable
 - ~~Add opengpg check of signatures pre https~~

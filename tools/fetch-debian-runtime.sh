@@ -1,5 +1,5 @@
 #!/bin/bash
-# Download the glibc runtime (and GNU env) for one architecture from Debian stable.
+# Download the glibc runtime (libc6 and libgcc-s1) for one architecture from Debian stable.
 #
 # It is meant to run INSIDE a debian:stable-slim container, so the libraries come
 # from the same suite kpkg installs packages from (and not from the CI runner OS):
@@ -9,10 +9,10 @@
 #     -v "$PWD/deb_extract:/out" \
 #     debian:stable-slim bash /fetch.sh <amd64|arm64|armhf> /out
 #
-# The .deb files are written to <out-dir>. Which libraries are needed is not
-# hard-coded: it is the dependency closure of coreutils (it provides env), plus
-# libc6 and libgcc-s1. Package names change between Debian releases (for example
-# libselinux1 / libselinux1t64), so asking apt avoids guessing them.
+# The .deb files are written to <out-dir>. Only these two packages are shipped in
+# the base: almost every Debian program needs them. Anything else (OpenSSL, zlib,
+# ...) is installed by kpkg, together with the package that asks for it, and then
+# gets security updates through `kpkg upgrade`.
 
 set -euo pipefail
 
@@ -33,55 +33,8 @@ fi
 
 apt-get update -qq
 
-# Top-level lines of `apt-cache depends` are package names (virtual packages
-# start with "<" and are skipped). The architecture suffix is stripped and
-# re-added when downloading.
-CLOSURE="$(
-  apt-cache depends --recurse \
-    --no-recommends --no-suggests --no-conflicts --no-breaks \
-    --no-replaces --no-enhances "coreutils:$A" \
-    | grep -E '^[a-z0-9]' \
-    | sed 's/:.*//' \
-    | sort -u
-)"
-
-# Keep coreutils and the packages in Debian's "libs" section (shared libraries).
-# The name is not a reliable filter: zlib1g is a library and does not start
-# with "lib". Which of them end up inside the rootfs is decided later, from the
-# libraries that env and the glibc runtime really need.
-NAMES=""
-for n in $CLOSURE; do
-  if [ "$n" = "coreutils" ]; then
-    NAMES="$NAMES"$'\n'"$n"
-    continue
-  fi
-  SECTION="$(apt-cache show --no-all-versions "$n:$A" 2>/dev/null | sed -n 's/^Section: //p' | head -n1 || true)"
-  case "$SECTION" in
-    libs|*/libs) NAMES="$NAMES"$'\n'"$n" ;;
-  esac
-done
-NAMES="$(printf '%s\n' "$NAMES" | grep -v '^$' | sort -u)"
-
-# libc6 and libgcc-s1 are always wanted, whatever the closure says.
-NAMES="$(printf '%s\n' "$NAMES" libc6 libgcc-s1 | sort -u)"
-
-echo "Debian packages selected for $A:"
-echo "$NAMES" | sed 's/^/  /'
-
-for need in coreutils libc6 libgcc-s1; do
-  if ! echo "$NAMES" | grep -qx "$need"; then
-    echo "ERROR: $need is missing from the selected packages" >&2
-    exit 1
-  fi
-done
-
-LIST=()
-for n in $NAMES; do
-  LIST+=("$n:$A")
-done
-
 cd "$OUT"
-apt-get download -o APT::Sandbox::User=root "${LIST[@]}"
+apt-get download -o APT::Sandbox::User=root "libc6:$A" "libgcc-s1:$A"
 
 echo "Downloaded:"
 ls -l -- *.deb

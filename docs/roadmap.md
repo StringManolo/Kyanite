@@ -29,7 +29,6 @@ This page summarizes areas of possible future work. It is not a fixed release pl
 
 - Review the files shipped in the root filesystem.
 - Continue reviewing package-manager security behavior and repository version selection.
-- Investigate a Rust-based replacement for the remaining GNU `env` component.
 - Review the balance between static musl binaries and dynamically linked components.
 
 ## Size and dependencies

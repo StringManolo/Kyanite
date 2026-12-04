@@ -118,7 +118,6 @@ Son carencias conocidas, recogidas en la hoja de ruta del proyecto.
 | Las actualizaciones base no tienen reversión automática | Son idempotentes y se pueden reanudar, pero un release defectuoso debe corregirse con uno más reciente | Abierta |
 | Los hooks solo cubren los paquetes que tienen uno | Otros paquetes que necesitan configuración pueden quedar sin configurar; además, un paquete puede incluir un archivo en la ruta de un hook, como cualquier otro archivo | Abierta |
 | No se ejecutan los scripts de mantenedor | No es una vulnerabilidad por sí misma, pero los paquetes pueden quedar sin configurar | Por diseño |
-| `env` procede de GNU coreutils (compilación con glibc) en lugar de una implementación en Rust | Pequeño componente en C en el sistema base | Planeada |
 | Se confía en `/etc/kpkg/assume-installed` | Quien pueda escribir el archivo puede hacer que `kpkg` omita dependencias | Por diseño |
 | Todavía no se han auditado todos los archivos del rootfs | Pueden quedar problemas desconocidos | Planeada |
 | `kpkg upgrade` no actualiza los componentes preinstalados (binarios musl enlazados estáticamente, `libc6`, `kvi`, ...) | Las correcciones de los componentes incluidos requieren un nuevo release firmado del rootfs | Mitigada (actualizaciones base), pero hay que publicar un release |
