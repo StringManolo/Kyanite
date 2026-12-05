@@ -24,7 +24,7 @@ use xz2::read::XzDecoder;
 
 use ed25519_dalek::{Signature, VerifyingKey};
 use rsa::traits::PublicKeyParts;
-use rsa::{BigUint, Pkcs1v15Sign, RsaPublicKey};
+use rsa::{BoxedUint, Pkcs1v15Sign, PublicKey as RsaPublicKey};
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
@@ -1047,7 +1047,7 @@ fn rsa_keys_from_packets(data: &[u8], keys: &mut Vec<RsaPublicKey>) {
                 if env::var("KPKG_DEBUG").is_ok() {
                     println!("[debug] loaded RSA key {} ({} bits)", pgp_keyid(b), n.len() * 8);
                 }
-                match RsaPublicKey::new(BigUint::from_bytes_be(n), BigUint::from_bytes_be(e)) {
+                match RsaPublicKey::new(BoxedUint::from_be_slice_vartime(n), BoxedUint::from_be_slice_vartime(e)) {
                     Ok(k) => keys.push(k),
                     Err(err) => {
                         if env::var("KPKG_DEBUG").is_ok() {
