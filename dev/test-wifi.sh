@@ -77,16 +77,36 @@ EOF
 
 cat > "$T/wifi/bin/wpa_supplicant" <<'EOF'
 #!/bin/bash
+# Like the real wpa_supplicant 2.12.1 of Alpine: it rejects options it does not have (there is NO -f there),
+# and it runs in the foreground unless -B is given (the script puts it in the background itself).
+noarg="BdhKLqstuvWyN"; witharg="PgGiIcCDpbeoOmx"
+usage() { echo "wpa_supplicant v2.12.1 (fake)"; echo "usage:"; echo "  wpa_supplicant [-BddhKLqqstuvWy] ..."; exit 1; }
 while [ $# -gt 0 ]; do
-  case "$1" in -i) IF=$2; shift ;; -c) CONF=$2; shift ;; -P) PID=$2; shift ;; esac
-  shift
+  tok=$1; shift
+  case "$tok" in
+    -?*) ;;
+    *) usage ;;
+  esac
+  rest=${tok#-}
+  while [ -n "$rest" ]; do
+    c=${rest:0:1}; rest=${rest:1}
+    if [[ "$noarg" == *"$c"* ]]; then
+      continue
+    elif [[ "$witharg" == *"$c"* ]]; then
+      if [ -n "$rest" ]; then val=$rest; rest=""; else val=${1:-}; shift; fi
+      case "$c" in i) IF=$val ;; c) CONF=$val ;; esac
+    else
+      usage
+    fi
+  done
 done
+[ -n "${IF:-}" ] && [ -n "${CONF:-}" ] || usage
 CTRL=$(sed -n 's/^ctrl_interface=//p' "$CONF")
 mkdir -p "$CTRL"
 python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "$CTRL/$IF"
-/bin/sleep 300 &
-echo $! > "$PID"
 echo "wpa_supplicant started on $IF with $(grep -c '^network=' "$CONF") network(s)" >> "$T/wpa.log"
+echo "$IF: fake supplicant running"
+exec /bin/sleep 300
 EOF
 
 cat > "$T/wifi/bin/wpa_cli" <<'EOF'
@@ -97,16 +117,37 @@ args = sys.argv[1:]
 ctrl = iface = action = pidfile = None
 daemon = False
 rest = []
+NOARG, WITHARG = "hvWqB", "piaPgG"        # options of the real wpa_cli (usage text of wpa_supplicant 2.12.1)
+def bad():
+    print("usage: wpa_cli [-p<path>] [-i<ifname>] [-hvWq] [-a<action file>] [-P<pid file>] [-g<global ctrl>] [-G<ping interval>]")
+    sys.exit(1)
 i = 0
 while i < len(args):
     a = args[i]
-    if a == "-p": ctrl = args[i+1]; i += 2
-    elif a == "-i": iface = args[i+1]; i += 2
-    elif a == "-a": action = args[i+1]; i += 2
-    elif a == "-P": pidfile = args[i+1]; i += 2
-    elif a == "-B": daemon = True; i += 1
-    elif a == "-v": print("wpa_cli v2.11 (fake)"); sys.exit(0)
-    else: rest = args[i:]; break
+    if not a.startswith("-") or a == "-":
+        rest = args[i:]; break
+    j = 1
+    while j < len(a):
+        c = a[j]
+        if c in NOARG:
+            if c == "B": daemon = True
+            if c == "v": print("wpa_cli v2.12.1 (fake)"); sys.exit(0)
+            j += 1
+        elif c in WITHARG:
+            if a[j+1:]:
+                val = a[j+1:]
+            elif i + 1 < len(args):
+                i += 1; val = args[i]
+            else:
+                bad()
+            if c == "p": ctrl = val
+            elif c == "i": iface = val
+            elif c == "a": action = val
+            elif c == "P": pidfile = val
+            break
+        else:
+            bad()
+    i += 1
 
 if action:                      # event handler mode: "run as a daemon"
     pid = os.fork()

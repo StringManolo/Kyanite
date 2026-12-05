@@ -146,19 +146,30 @@ start_iface() {
   if pid_alive "$RUN/wpa_supplicant.$i.pid" || supplicant_running "$i"; then
     return 0
   fi
-  if ! wpa wpa_supplicant -B -i "$i" -D nl80211 -c "$CONF" \
-        -P "$RUN/wpa_supplicant.$i.pid" -f "$RUN/wpa_supplicant.log" >> "$LOG" 2>&1; then
-    note "$i: wpa_supplicant did not start"
-    return 1
-  fi
-  # wait for the control socket
+  # The wpa_supplicant of Alpine has no -f (log file) option, and it is not started with -B (it would lose its
+  # messages). It is started in the background from here instead: immune to a hangup of the terminal, its
+  # messages go to a log file, and its pid is the one of the background job (the shell replaces itself with it).
+  (
+    trap '' HUP
+    exec "$WIFI/lib/ld-musl-x86_64.so.1" --library-path "$WIFI/lib" "$WIFI/bin/wpa_supplicant" \
+      -i "$i" -D nl80211 -c "$CONF" < /dev/null >> "$RUN/wpa_supplicant.log" 2>&1
+  ) &
+  echo $! > "$RUN/wpa_supplicant.$i.pid"
+  # wait for the control socket; stop waiting if the process died (for example, the driver rejected the interface)
   n=0
   while [ ! -S "$CTRL/$i" ] && [ "$n" -lt 10 ]; do
+    pid_alive "$RUN/wpa_supplicant.$i.pid" || break
     $BB sleep 1
     n=$((n + 1))
   done
   if [ ! -S "$CTRL/$i" ]; then
-    note "$i: wpa_supplicant control socket did not appear"
+    if pid_alive "$RUN/wpa_supplicant.$i.pid"; then
+      note "$i: wpa_supplicant control socket did not appear"
+      kill_pidfile "$RUN/wpa_supplicant.$i.pid"
+    else
+      note "$i: wpa_supplicant did not start (see $RUN/wpa_supplicant.log)"
+      $BB rm -f "$RUN/wpa_supplicant.$i.pid"
+    fi
     return 1
   fi
   if ! pid_alive "$RUN/wpa_cli.$i.pid"; then

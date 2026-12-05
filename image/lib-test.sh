@@ -707,6 +707,8 @@ diagnostics() {
     fi
   done
   $BB dmesg | $BB tail -n 25
+  echo "KYANITE-WIFITEST: == options of wpa_cli in this image (the scripts use -p -i -a -B -P)"
+  $LD $W/bin/wpa_cli -h 2>&1 | $BB head -n 24
 }
 
 # has_addr: 0 if wlan0 has an address of the test network
@@ -776,7 +778,8 @@ network={
 }
 AP
 $BB ip link set dev wlan1 up
-$LD $W/bin/wpa_supplicant -B -i wlan1 -D nl80211 -c /run/kyanite/ap.conf -P /run/kyanite/ap.pid -f /run/kyanite/ap.log
+# the wpa_supplicant of Alpine has no -f (log file) option: it runs in the background and its messages go to the log
+$LD $W/bin/wpa_supplicant -i wlan1 -D nl80211 -c /run/kyanite/ap.conf < /dev/null > /run/kyanite/ap.log 2>&1 &
 ap_enabled() { $BB grep -q AP-ENABLED /run/kyanite/ap.log 2>/dev/null; }
 if ! wait_for 15 ap_enabled; then
   diagnostics
