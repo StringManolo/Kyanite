@@ -10,6 +10,15 @@ log() { echo "KYANITE-BOOT: $*"; }
 
 $BB mkdir -p /run/kyanite 2>/dev/null
 
+# ---- 0. let the kernel load modules on demand ----------------------------------------------
+# When something needs a module (a filesystem, a network protocol, the crypto algorithms of WPA2...), the kernel
+# runs the program named in /proc/sys/kernel/modprobe, normally /sbin/modprobe. The rootfs has no kmod, so that
+# program did not exist and every request failed silently (this is why net-up has to load af_packet by hand, and
+# why WPA2 could not install its keys). Point it to the modprobe of the busybox shipped next to this script.
+if [ -x /usr/lib/kyanite/hw/modprobe ] && [ -w /proc/sys/kernel/modprobe ]; then
+  echo /usr/lib/kyanite/hw/modprobe > /proc/sys/kernel/modprobe
+fi
+
 # ---- 1. driver coldplug -------------------------------------------------------------------
 KVER=$($BB uname -r)
 if [ -d "/lib/modules/$KVER" ]; then

@@ -111,6 +111,8 @@ jobs:
           HWDIR=stage/root/usr/lib/kyanite/hw
           sudo mkdir -p "$HWDIR" stage/root/usr/share
           sudo install -m 755 kernel-out/hw/busybox "$HWDIR/busybox"
+          # the kernel runs this to load modules on demand (hw-setup points /proc/sys/kernel/modprobe to it)
+          sudo ln -sf busybox "$HWDIR/modprobe"
           sudo install -m 755 image/hw-setup "$HWDIR/hw-setup"
           sudo install -m 755 image/boot-init "$HWDIR/boot-init"
           sudo install -m 755 image/net-up "$HWDIR/net-up"

@@ -132,7 +132,7 @@ run_vm() {
   local name=$1 expect=$2 waitexit=$3; shift 3
   local dir="$SHOTS_ROOT/$name" log="$SHOTS_ROOT/$name/serial.log"
   local ok=0 reason="timed out" qp sp i stages
-  local failre='Kernel panic|KYANITE-(LIVE|INSTALL): ERROR|KYANITE-SMOKE summary .*(net=none|kbd=none|ip=none|route=none|dns=none)|KYANITE-NETTEST: result FAIL|KYANITE-WIFITEST: result FAIL'
+  local failre='Kernel panic|KYANITE-(LIVE|INSTALL): ERROR|KYANITE-SMOKE summary .*(net=none|kbd=none|ip=none|route=none|dns=none|kmod=none)|KYANITE-NETTEST: result FAIL|KYANITE-WIFITEST: result FAIL'
   [ "${NEED_FW:-0}" = 1 ] && failre="$failre|KYANITE-SMOKE summary .*fw=0 "
   rm -rf "$dir"; mkdir -p "$dir"; : > "$log"
   echo "::group::$name"
@@ -262,7 +262,13 @@ done
 km=none
 [ -r /run/kyanite/keymap ] && read -r km < /run/kyanite/keymap
 
-echo "KYANITE-SMOKE summary editor=$editor net=$net kbd=$kbd ip=$ipaddr route=$route dns=$dns fw=$fw keymap=$km ($first)"
+# the program the kernel runs to load modules on demand must exist (hw-setup sets it; there is no /sbin/modprobe)
+kmod=none
+kp=""
+[ -r /proc/sys/kernel/modprobe ] && read -r kp < /proc/sys/kernel/modprobe
+[ -n "$kp" ] && [ -x "$kp" ] && kmod=ok
+
+echo "KYANITE-SMOKE summary editor=$editor net=$net kbd=$kbd ip=$ipaddr route=$route dns=$dns fw=$fw keymap=$km kmod=$kmod ($first)"
 read -r _
 EOF
   sudo chmod 755 "$PWD/mnt/root/kyanite-smoke.sh"
@@ -707,6 +713,10 @@ diagnostics() {
     fi
   done
   $BB dmesg | $BB tail -n 25
+  echo "KYANITE-WIFITEST: == kernel module helper: $($BB cat /proc/sys/kernel/modprobe)"
+  echo "KYANITE-WIFITEST: == crypto modules (WPA2 needs ccm(aes)): loaded / present in the image"
+  $BB lsmod | $BB grep -E 'ccm|aes|ctr|cmac|gcm' | $BB head -n 12
+  $BB find /lib/modules \( -name 'ccm.ko*' -o -name 'aes_generic.ko*' -o -name 'ctr.ko*' -o -name 'cmac.ko*' \) | $BB head -n 8
   echo "KYANITE-WIFITEST: == options of wpa_cli in this image (the scripts use -p -i -a -B -P)"
   $LD $W/bin/wpa_cli -h 2>&1 | $BB head -n 24
 }
@@ -748,6 +758,9 @@ if [ ! -x "$W/bin/wpa_supplicant" ]; then
   finish FAIL "this image has no Wi-Fi tools"
 fi
 
+# what hw-setup does at boot: the kernel loads modules on demand (the crypto algorithms of WPA2 are modules)
+echo /usr/lib/kyanite/hw/modprobe > /proc/sys/kernel/modprobe
+
 # 1) two virtual radios
 $BB modprobe mac80211_hwsim radios=2 > /tmp/hwsim.out 2>&1
 if [ $? != 0 ]; then
@@ -766,7 +779,6 @@ fi
 $BB mkdir -p /run/kyanite/ap
 cat > /run/kyanite/ap.conf <<'AP'
 ctrl_interface=/run/kyanite/ap
-ap_scan=2
 network={
   ssid="KyaniteTest"
   mode=2
