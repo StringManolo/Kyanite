@@ -408,6 +408,15 @@ jobs:
           set -uo pipefail
           source image/lib-test.sh
           enable_kvm
+          # A DHCP server for the test: Alpine's static busybox has no udhcpd, busybox-extras has it. Only added to the test
+          # copy of the image. If it cannot be fetched, the test still checks that the DHCP client is started.
+          mkdir -p test-extra
+          docker run --rm -v "$PWD/test-extra:/out" alpine:3 sh -c '
+            apk add --no-cache busybox-extras >/dev/null 2>&1 &&
+            b=$(command -v busybox-extras) && "$b" --list | grep -qx udhcpd && cp "$b" /out/busybox-extras
+          ' || true
+          [ -f test-extra/busybox-extras ] && echo "busybox-extras (udhcpd) fetched for the Wi-Fi test" \
+            || echo "::notice::udhcpd not available: the Wi-Fi test will not check the DHCP lease"
           make_wifitest_image "$NAME.img" test-wifitest.img
           # No real radio is needed: the kernel module mac80211_hwsim creates two virtual ones. wlan1 becomes an access
           # point (wpa_supplicant in AP mode + busybox udhcpd) and the Kyanite tools connect wlan0 to it, get an

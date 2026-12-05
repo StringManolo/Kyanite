@@ -743,6 +743,14 @@ associated() {
   return 1
 }
 
+# dhcp_client_started: 0 if wifi-event started udhcpc on wlan0 (its pid file exists and the process is alive)
+dhcp_client_started() {
+  [ -r /run/kyanite/udhcpc.wlan0.pid ] || return 1
+  p=""
+  read -r p < /run/kyanite/udhcpc.wlan0.pid
+  [ -n "$p" ] && [ -d "/proc/$p" ]
+}
+
 wait_for() {   # wait_for SECONDS command...
   limit=$1; shift
   n=0
@@ -811,8 +819,12 @@ lease_file /run/kyanite/udhcpd.leases
 pidfile /run/kyanite/udhcpd.pid
 DHCPD
 : > /run/kyanite/udhcpd.leases
-dhcpd=yes
-$BB udhcpd /run/kyanite/udhcpd.conf || dhcpd=no
+# The static busybox of Alpine has no udhcpd. The workflow adds busybox-extras (Alpine, dynamic musl) to this test
+# image only; it is run through the musl linker of the Wi-Fi layer. Without it, only the DHCP client is checked.
+dhcpd=no
+if [ -x /usr/lib/kyanite/hw/busybox-extras ]; then
+  $LD /usr/lib/kyanite/hw/busybox-extras udhcpd /run/kyanite/udhcpd.conf && dhcpd=yes
+fi
 echo "KYANITE-WIFITEST: access point up, dhcp server=$dhcpd"
 
 # 3) connect with the Kyanite command (only wlan0: wlan1 is the access point)
@@ -833,7 +845,9 @@ if [ "$dhcpd" = yes ]; then
     esac
   done < /tmp/wifitest-rt.txt
 fi
-echo "KYANITE-WIFITEST: first connection assoc=$assoc ip=$ip route=$route"
+dhcpc=none
+wait_for 10 dhcp_client_started && dhcpc=ok
+echo "KYANITE-WIFITEST: first connection assoc=$assoc dhcp-client=$dhcpc ip=$ip route=$route"
 
 # 4) reconnection at boot: stop, then run what hw-setup runs at boot (in the foreground here)
 kyanite-wifi stop -i wlan0
@@ -847,15 +861,21 @@ if ! associated; then
     fi
   fi
 fi
-echo "KYANITE-WIFITEST: after stop and autostart reconnect=$re"
+dhcpc2=none
+wait_for 10 dhcp_client_started && dhcpc2=ok
+echo "KYANITE-WIFITEST: after stop and autostart reconnect=$re dhcp-client=$dhcpc2"
 
-if [ "$assoc" = ok ] && [ "$ip" != none ] && [ "$route" != none ] && [ "$re" = ok ]; then
-  finish OK "assoc=$assoc ip=$ip route=$route reconnect=$re"
+if [ "$assoc" = ok ] && [ "$dhcpc" = ok ] && [ "$dhcpc2" = ok ] && [ "$ip" != none ] && [ "$route" != none ] && [ "$re" = ok ]; then
+  finish OK "assoc=$assoc dhcp-client=$dhcpc ip=$ip route=$route reconnect=$re"
 fi
 diagnostics
-finish FAIL "assoc=$assoc ip=$ip route=$route reconnect=$re"
+finish FAIL "assoc=$assoc dhcp-client=$dhcpc ip=$ip route=$route reconnect=$re dhcp-client-after=$dhcpc2"
 EOF
   sudo chmod 755 "$PWD/mnt/root/kyanite-wifitest.sh"
+  # optional: a DHCP server (busybox-extras of Alpine) fetched by the workflow, for this test image only
+  if [ -f test-extra/busybox-extras ]; then
+    sudo install -m 755 test-extra/busybox-extras "$PWD/mnt/root/usr/lib/kyanite/hw/busybox-extras"
+  fi
 
   uuidarg=$(grep -o 'root=UUID=[^ ]*' "$PWD/mnt/esp/boot/grub/grub.cfg" | head -n1)
   sudo tee -a "$PWD/mnt/esp/boot/grub/grub.cfg" >/dev/null <<EOF
