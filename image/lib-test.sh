@@ -750,6 +750,8 @@ fi
 $BB modprobe mac80211_hwsim radios=2 > /tmp/hwsim.out 2>&1
 if [ $? != 0 ]; then
   $BB cat /tmp/hwsim.out
+  echo "KYANITE-WIFITEST: kernel $($BB uname -r); Wi-Fi modules found in the image:"
+  $BB find /lib/modules \( -name 'mac80211_hwsim*' -o -name 'cfg80211*' -o -name 'mac80211.ko*' \) | $BB head -n 10
   finish SKIP "mac80211_hwsim is not available in this kernel"
 fi
 radios_ready() { [ -d /sys/class/net/wlan0/phy80211 ] && [ -d /sys/class/net/wlan1/phy80211 ]; }

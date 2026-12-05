@@ -415,9 +415,14 @@ jobs:
           VM_SOFT=1 LIMIT=300 run_vm "wifitest-hwsim" 'KYANITE-WIFITEST: result (OK|SKIP)' 0 \
             -drive if=none,id=d0,file=test-wifitest.img,format=raw,snapshot=on \
             -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
-          if grep -qa 'KYANITE-WIFITEST: result SKIP' "$SHOTS_ROOT/wifitest-hwsim/serial.log" 2>/dev/null; then
-            echo "::warning::the Wi-Fi test was skipped: $(grep -a 'KYANITE-WIFITEST: result SKIP' "$SHOTS_ROOT/wifitest-hwsim/serial.log" | tr -cd '\11\12\40-\176' | head -n1)"
-            record_skip "wifitest-hwsim" "skipped by the guest"
+          SERIAL="$SHOTS_ROOT/wifitest-hwsim/serial.log"
+          echo "---- what the Wi-Fi test printed ----"
+          grep -a 'KYANITE-WIFITEST' "$SERIAL" 2>/dev/null | tr -cd '\12\40-\176' | head -n 120
+          echo "---- end ----"
+          if grep -qa 'KYANITE-WIFITEST: result SKIP' "$SERIAL" 2>/dev/null; then
+            reason=$(grep -a 'KYANITE-WIFITEST: result SKIP' "$SERIAL" | tr -cd '\40-\176' | head -n1)
+            echo "::warning::the Wi-Fi test was skipped: $reason"
+            record_skip "wifitest-hwsim" "${reason#*result SKIP }"
           fi
           exit 0
 
