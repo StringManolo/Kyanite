@@ -221,6 +221,13 @@ copy_system() {
     mkdir -p /target/etc/kyanite
     echo "$KEYMAP" > /target/etc/kyanite/keymap
   fi
+  # Wi-Fi networks saved in the live session (left by installer-wrapper.sh); root-only, like the original
+  if [ -s /run/wifi.conf ]; then
+    mkdir -p /target/etc/kyanite
+    cp /run/wifi.conf /target/etc/kyanite/wifi.conf
+    chmod 600 /target/etc/kyanite/wifi.conf
+    say "Wi-Fi networks saved in this session were kept"
+  fi
 }
 
 ask_keymap() {

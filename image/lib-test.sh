@@ -132,7 +132,7 @@ run_vm() {
   local name=$1 expect=$2 waitexit=$3; shift 3
   local dir="$SHOTS_ROOT/$name" log="$SHOTS_ROOT/$name/serial.log"
   local ok=0 reason="timed out" qp sp i stages
-  local failre='Kernel panic|KYANITE-(LIVE|INSTALL): ERROR|KYANITE-SMOKE summary .*(net=none|kbd=none|ip=none|route=none|dns=none)|KYANITE-NETTEST: result FAIL'
+  local failre='Kernel panic|KYANITE-(LIVE|INSTALL): ERROR|KYANITE-SMOKE summary .*(net=none|kbd=none|ip=none|route=none|dns=none)|KYANITE-NETTEST: result FAIL|KYANITE-WIFITEST: result FAIL'
   [ "${NEED_FW:-0}" = 1 ] && failre="$failre|KYANITE-SMOKE summary .*fw=0 "
   rm -rf "$dir"; mkdir -p "$dir"; : > "$log"
   echo "::group::$name"
@@ -658,6 +658,195 @@ menuentry "Kyanite (nettest)" --id nettest {
 }
 EOF
   sudo grub-editenv "$PWD/mnt/esp/boot/grub/grubenv" set saved_entry=nettest
+  sudo umount "$PWD/mnt/esp" "$PWD/mnt/root"
+  sudo losetup -d "$loop"
+}
+
+# make_wifitest_image SOURCE DEST
+# Copy of the (hardware) disk image whose init runs a Wi-Fi test with no real radio. The kernel module
+# mac80211_hwsim creates two virtual radios: wlan1 becomes an access point (a second wpa_supplicant in AP mode
+# with a DHCP server of busybox), and the Kyanite tools connect wlan0 to it:
+#   - kyanite-wifi connect: associates (WPA2) and gets an address and a route by DHCP
+#   - kyanite-wifi stop, then "wifi-up autostart" (what hw-setup runs at boot): it reconnects by itself
+#     from the saved network
+# It prints "KYANITE-WIFITEST: result OK|FAIL|SKIP ...". SKIP means the kernel or the wpa_supplicant build
+# cannot do the test (no mac80211_hwsim, no access point mode), not that the Wi-Fi support is broken.
+make_wifitest_image() {
+  local src=$1 dst=$2 loop uuidarg
+  cp --sparse=always "$src" "$dst"
+  loop=$(sudo losetup --find --show --partscan "$dst")
+  sudo udevadm settle || true
+  wait_node "${loop}p3"
+  mkdir -p "$PWD/mnt/esp" "$PWD/mnt/root"
+  sudo mount "${loop}p3" "$PWD/mnt/root"
+  sudo mount "${loop}p2" "$PWD/mnt/esp"
+
+  sudo tee "$PWD/mnt/root/kyanite-wifitest.sh" >/dev/null <<'EOF'
+#!/bin/brush
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root USER=root LOGNAME=root
+BB=/usr/lib/kyanite/hw/busybox
+W=/usr/lib/kyanite/hw/wifi
+LD="$W/lib/ld-musl-x86_64.so.1 --library-path $W/lib"
+echo "KYANITE-WIFITEST: start"
+$BB mkdir -p /run/kyanite /tmp
+
+finish() {   # finish OK|FAIL|SKIP "detail": print the verdict and stay alive so the test can read it
+  echo "KYANITE-WIFITEST: result $1 $2"
+  while true; do $BB sleep 60; done
+}
+
+diagnostics() {
+  echo "KYANITE-WIFITEST: ---- diagnostics ----"
+  $BB ip addr
+  $BB ip route
+  for f in /run/kyanite/wifi.log /run/kyanite/wpa_supplicant.log /run/kyanite/ap.log /run/kyanite/net.log /etc/kyanite/wifi.conf; do
+    if [ -r "$f" ]; then
+      echo "KYANITE-WIFITEST: == $f"
+      $BB tail -n 25 "$f"
+    fi
+  done
+  $BB dmesg | $BB tail -n 25
+}
+
+# has_addr: 0 if wlan0 has an address of the test network
+has_addr() {
+  $BB ip -4 -o addr show dev wlan0 > /tmp/wifitest-ip.txt 2>/dev/null
+  while read -r line; do
+    case "$line" in
+      *" inet 192.168.77."*) return 0 ;;
+    esac
+  done < /tmp/wifitest-ip.txt
+  return 1
+}
+
+# associated: 0 if wlan0 is connected to the test access point
+associated() {
+  $LD $W/bin/wpa_cli -p /run/kyanite/wpa -i wlan0 status > /tmp/wifitest-st.txt 2>&1
+  while read -r line; do
+    case "$line" in
+      wpa_state=COMPLETED) return 0 ;;
+    esac
+  done < /tmp/wifitest-st.txt
+  return 1
+}
+
+wait_for() {   # wait_for SECONDS command...
+  limit=$1; shift
+  n=0
+  while [ "$n" -lt "$limit" ]; do
+    "$@" && return 0
+    $BB sleep 1
+    n=$((n + 1))
+  done
+  return 1
+}
+
+if [ ! -x "$W/bin/wpa_supplicant" ]; then
+  finish FAIL "this image has no Wi-Fi tools"
+fi
+
+# 1) two virtual radios
+$BB modprobe mac80211_hwsim radios=2 > /tmp/hwsim.out 2>&1
+if [ $? != 0 ]; then
+  $BB cat /tmp/hwsim.out
+  finish SKIP "mac80211_hwsim is not available in this kernel"
+fi
+radios_ready() { [ -d /sys/class/net/wlan0/phy80211 ] && [ -d /sys/class/net/wlan1/phy80211 ]; }
+if ! wait_for 20 radios_ready; then
+  diagnostics
+  finish FAIL "the virtual radios did not appear"
+fi
+
+# 2) wlan1 is an access point (WPA2-PSK) with a DHCP server
+$BB mkdir -p /run/kyanite/ap
+cat > /run/kyanite/ap.conf <<'AP'
+ctrl_interface=/run/kyanite/ap
+ap_scan=2
+network={
+  ssid="KyaniteTest"
+  mode=2
+  frequency=2437
+  key_mgmt=WPA-PSK
+  proto=RSN
+  pairwise=CCMP
+  psk="kyanite-test-pass"
+}
+AP
+$BB ip link set dev wlan1 up
+$LD $W/bin/wpa_supplicant -B -i wlan1 -D nl80211 -c /run/kyanite/ap.conf -P /run/kyanite/ap.pid -f /run/kyanite/ap.log
+ap_enabled() { $BB grep -q AP-ENABLED /run/kyanite/ap.log 2>/dev/null; }
+if ! wait_for 15 ap_enabled; then
+  diagnostics
+  finish SKIP "the access point did not start (does this wpa_supplicant build support AP mode?)"
+fi
+$BB ip addr add 192.168.77.1/24 dev wlan1
+cat > /run/kyanite/udhcpd.conf <<'DHCPD'
+start 192.168.77.10
+end 192.168.77.20
+interface wlan1
+option subnet 255.255.255.0
+option router 192.168.77.1
+option dns 192.168.77.1
+lease_file /run/kyanite/udhcpd.leases
+pidfile /run/kyanite/udhcpd.pid
+DHCPD
+: > /run/kyanite/udhcpd.leases
+dhcpd=yes
+$BB udhcpd /run/kyanite/udhcpd.conf || dhcpd=no
+echo "KYANITE-WIFITEST: access point up, dhcp server=$dhcpd"
+
+# 3) connect with the Kyanite command (only wlan0: wlan1 is the access point)
+echo "KYANITE-WIFITEST: kyanite-wifi connect"
+kyanite-wifi connect KyaniteTest kyanite-test-pass -i wlan0
+echo "KYANITE-WIFITEST: connect exit code $?"
+assoc=none
+associated && assoc=ok
+ip=skipped; route=skipped
+if [ "$dhcpd" = yes ]; then
+  ip=none
+  wait_for 20 has_addr && ip=ok
+  route=none
+  $BB ip route show default > /tmp/wifitest-rt.txt 2>/dev/null
+  while read -r line; do
+    case "$line" in
+      *"dev wlan0"*"metric 600"*) route=ok ;;
+    esac
+  done < /tmp/wifitest-rt.txt
+fi
+echo "KYANITE-WIFITEST: first connection assoc=$assoc ip=$ip route=$route"
+
+# 4) reconnection at boot: stop, then run what hw-setup runs at boot (in the foreground here)
+kyanite-wifi stop -i wlan0
+re=none
+if ! associated; then
+  /usr/lib/kyanite/hw/wifi-up autostart
+  if wait_for 40 associated; then
+    re=ok
+    if [ "$dhcpd" = yes ]; then
+      wait_for 20 has_addr || re=noip
+    fi
+  fi
+fi
+echo "KYANITE-WIFITEST: after stop and autostart reconnect=$re"
+
+if [ "$assoc" = ok ] && [ "$ip" != none ] && [ "$route" != none ] && [ "$re" = ok ]; then
+  finish OK "assoc=$assoc ip=$ip route=$route reconnect=$re"
+fi
+diagnostics
+finish FAIL "assoc=$assoc ip=$ip route=$route reconnect=$re"
+EOF
+  sudo chmod 755 "$PWD/mnt/root/kyanite-wifitest.sh"
+
+  uuidarg=$(grep -o 'root=UUID=[^ ]*' "$PWD/mnt/esp/boot/grub/grub.cfg" | head -n1)
+  sudo tee -a "$PWD/mnt/esp/boot/grub/grub.cfg" >/dev/null <<EOF
+
+menuentry "Kyanite (wifitest)" --id wifitest {
+  linux /vmlinuz $uuidarg rootfstype=ext4 rw rootflags=rw init=/kyanite-wifitest.sh console=tty0 console=ttyS0,115200
+  initrd /initramfs
+}
+EOF
+  sudo grub-editenv "$PWD/mnt/esp/boot/grub/grubenv" set saved_entry=wifitest
   sudo umount "$PWD/mnt/esp" "$PWD/mnt/root"
   sudo losetup -d "$loop"
 }

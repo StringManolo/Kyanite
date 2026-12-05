@@ -1,0 +1,530 @@
+#!/usr/lib/kyanite/hw/busybox sh
+# Kyanite Wi-Fi: connect to wireless networks with wpa_supplicant (also available as: kyanite-wifi).
+#
+#   kyanite-wifi scan [-i IFACE]                    list the networks in range
+#   kyanite-wifi connect SSID [PASSWORD] [--open]   connect and remember the network
+#                                                   (without a password it asks for one, if the network needs it)
+#   kyanite-wifi list                               saved networks
+#   kyanite-wifi forget SSID                        forget a saved network
+#   kyanite-wifi status                             connection state and addresses
+#   kyanite-wifi country XX                         regulatory country (two letters, for example ES)
+#   kyanite-wifi start | stop [-i IFACE]            start or stop the connection by hand
+#
+# At boot, hw-setup runs "wifi-up autostart" in the background: if there is a wireless interface and at
+# least one saved network, it connects (and gets an address by DHCP when associated). It never blocks the boot.
+#
+# Saved networks live in /etc/kyanite/wifi.conf (readable by root only), in wpa_supplicant format.
+# Kernel command line: kyanite.wifi=off  skips the automatic connection at boot.
+#
+# wpa_supplicant comes from Alpine (musl), so it is always started through its own dynamic linker.
+# The *KYANITE_* variables only exist so the script can be tested away from a real system.
+
+BB=${KYANITE_BB:-/usr/lib/kyanite/hw/busybox}
+WIFI=${KYANITE_WIFI_DIR:-/usr/lib/kyanite/hw/wifi}
+EVENT=${KYANITE_WIFI_EVENT:-/usr/lib/kyanite/hw/wifi-event}
+SYSNET=${KYANITE_SYSNET:-/sys/class/net}
+SYSRFKILL=${KYANITE_SYSRFKILL:-/sys/class/rfkill}
+CMDLINE=${KYANITE_CMDLINE:-/proc/cmdline}
+PROC=${KYANITE_PROC:-/proc}
+RUN=${KYANITE_RUN:-/run/kyanite}
+CONF=${KYANITE_WIFI_CONF:-/etc/kyanite/wifi.conf}
+WAIT_ASSOC=${KYANITE_WIFI_WAIT_ASSOC:-30}
+WAIT_IP=${KYANITE_WIFI_WAIT_IP:-20}
+WAIT_IFACE=${KYANITE_WIFI_WAIT_IFACE:-15}
+CTRL=$RUN/wpa
+LOG=$RUN/wifi.log
+
+log()  { echo "KYANITE-BOOT: $*"; }
+say()  { echo "$*"; }
+err()  { echo "kyanite-wifi: $*" >&2; }
+note() { echo "$($BB date +%T 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
+
+usage() {
+  cat <<'EOF'
+Usage: kyanite-wifi <command> [options]
+
+  scan [-i IFACE]                    list the networks in range
+  connect SSID [PASSWORD] [--open]   connect and remember the network
+  list                               saved networks
+  forget SSID                        forget a saved network
+  status                             connection state and addresses
+  country XX                         regulatory country (two letters, for example ES)
+  start [-i IFACE]                   start the connection with the saved networks
+  stop [-i IFACE]                    stop the connection
+
+Without PASSWORD, "connect" asks for it when the network needs one.
+EOF
+}
+
+# ---- helpers -----------------------------------------------------------------------------------
+
+# wpa_supplicant / wpa_cli: Alpine (musl) programs, run through their own dynamic linker
+wpa() {
+  tool=$1; shift
+  "$WIFI/lib/ld-musl-x86_64.so.1" --library-path "$WIFI/lib" "$WIFI/bin/$tool" "$@"
+}
+cli() { wpa wpa_cli -p "$CTRL" -i "$IFACE" "$@"; }
+
+# wireless interfaces (a wireless device has a "wireless" or "phy80211" directory)
+wifi_ifaces() {
+  for d in "$SYSNET"/*; do
+    [ -d "$d/wireless" ] || [ -d "$d/phy80211" ] || continue
+    echo "${d##*/}"
+  done
+}
+
+saved_count() {
+  n=0
+  [ -r "$CONF" ] && n=$($BB grep -c '^network=' "$CONF" 2>/dev/null)
+  echo "${n:-0}"
+}
+
+cmdline_has() {
+  for p in $($BB cat "$CMDLINE" 2>/dev/null); do
+    [ "$p" = "$1" ] && return 0
+  done
+  return 1
+}
+
+unblock_rfkill() {
+  for r in "$SYSRFKILL"/rfkill*; do
+    [ -e "$r/type" ] || continue
+    [ "$($BB cat "$r/type" 2>/dev/null)" = wlan ] && echo 0 > "$r/soft" 2>/dev/null
+  done
+  return 0
+}
+
+# the configuration file: created on first use, readable by root only
+ensure_conf() {
+  $BB mkdir -p "${CONF%/*}" "$RUN" "$CTRL"
+  $BB chmod 700 "$CTRL" 2>/dev/null
+  [ -d /tmp ] || $BB mkdir -p /tmp 2>/dev/null     # wpa_cli puts its client socket there
+  if [ ! -f "$CONF" ]; then
+    ( umask 077; : > "$CONF" )
+  fi
+  if ! $BB grep -q '^ctrl_interface=' "$CONF"; then
+    ( umask 077
+      { echo "ctrl_interface=$CTRL"; echo "update_config=1"; $BB cat "$CONF"; } > "$CONF.tmp" \
+        && $BB mv "$CONF.tmp" "$CONF" )
+  fi
+  $BB chmod 600 "$CONF"
+}
+
+pid_alive() {
+  [ -r "$1" ] || return 1
+  p=$($BB cat "$1" 2>/dev/null)
+  [ -n "$p" ] && $BB kill -0 "$p" 2>/dev/null
+}
+
+kill_pidfile() {
+  if [ -r "$1" ]; then
+    p=$($BB cat "$1" 2>/dev/null)
+    [ -n "$p" ] && $BB kill "$p" 2>/dev/null
+    $BB rm -f "$1"
+  fi
+}
+
+# true if some wpa_supplicant is already running on interface $1 (ours, or one started by hand)
+supplicant_running() {
+  for c in "$PROC"/[0-9]*/cmdline; do
+    [ -r "$c" ] || continue
+    line=$($BB tr '\0' ' ' < "$c" 2>/dev/null)
+    case "$line" in
+      *wpa_supplicant*" -i $1 "*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# start wpa_supplicant (and the wpa_cli event handler that runs DHCP) on one interface
+start_iface() {
+  i=$1
+  ensure_conf
+  unblock_rfkill
+  $BB ip link set dev "$i" up 2>/dev/null
+  # already running (started before, or by someone else): leave it alone
+  if pid_alive "$RUN/wpa_supplicant.$i.pid" || supplicant_running "$i"; then
+    return 0
+  fi
+  if ! wpa wpa_supplicant -B -i "$i" -D nl80211 -c "$CONF" \
+        -P "$RUN/wpa_supplicant.$i.pid" -f "$RUN/wpa_supplicant.log" >> "$LOG" 2>&1; then
+    note "$i: wpa_supplicant did not start"
+    return 1
+  fi
+  # wait for the control socket
+  n=0
+  while [ ! -S "$CTRL/$i" ] && [ "$n" -lt 10 ]; do
+    $BB sleep 1
+    n=$((n + 1))
+  done
+  if [ ! -S "$CTRL/$i" ]; then
+    note "$i: wpa_supplicant control socket did not appear"
+    return 1
+  fi
+  if ! pid_alive "$RUN/wpa_cli.$i.pid"; then
+    wpa wpa_cli -p "$CTRL" -i "$i" -a "$EVENT" -B -P "$RUN/wpa_cli.$i.pid" >> "$LOG" 2>&1
+  fi
+  note "$i: started"
+  return 0
+}
+
+stop_iface() {
+  i=$1
+  kill_pidfile "$RUN/wpa_cli.$i.pid"
+  kill_pidfile "$RUN/wpa_supplicant.$i.pid"
+  kill_pidfile "$RUN/udhcpc.$i.pid"
+  $BB ip -4 addr flush dev "$i" 2>/dev/null
+  note "$i: stopped"
+}
+
+# choose the interface: -i, or the first wireless one
+pick_iface() {
+  if [ -n "$IFACE" ]; then
+    if [ ! -d "$SYSNET/$IFACE" ]; then
+      err "interface $IFACE does not exist"
+      return 1
+    fi
+    return 0
+  fi
+  IFACE=$(wifi_ifaces | $BB head -n1)
+  if [ -z "$IFACE" ]; then
+    err "no wireless interface found (is the driver or the firmware missing?)"
+    return 1
+  fi
+  return 0
+}
+
+need_tools() {
+  if [ ! -x "$WIFI/bin/wpa_supplicant" ]; then
+    err "this image has no Wi-Fi support (it is only included in the hardware images)"
+    return 1
+  fi
+  return 0
+}
+
+# "signal<TAB>security<TAB>ssid", strongest first, one line per network name
+scan_table() {
+  cli scan_results 2>/dev/null | $BB awk -F'\t' '
+    NR > 1 && $5 != "" {
+      f = $4; sec = "open"
+      if (f ~ /SAE/ && f !~ /PSK/) sec = "WPA3"
+      else if (f ~ /SAE/)          sec = "WPA2/WPA3"
+      else if (f ~ /WPA2|RSN/)     sec = "WPA2"
+      else if (f ~ /WPA/)          sec = "WPA"
+      else if (f ~ /WEP/)          sec = "WEP"
+      if (!($5 in best) || $3 + 0 > best[$5] + 0) { best[$5] = $3; secof[$5] = sec }
+    }
+    END { for (s in best) printf "%d\t%s\t%s\n", best[s], secof[s], s }' | $BB sort -rn
+}
+
+# the access point flags of one network in the last scan (empty if it was not seen)
+flags_of() {
+  cli scan_results 2>/dev/null | $BB awk -F'\t' -v s="$1" 'NR > 1 && $5 == s { print $4; exit }'
+}
+
+do_scan() {
+  cli scan > /dev/null 2>&1
+  $BB sleep 3
+  n=0
+  while [ "$n" -lt 10 ]; do
+    [ "$(cli scan_results 2>/dev/null | $BB wc -l)" -gt 1 ] && break
+    $BB sleep 1
+    n=$((n + 1))
+  done
+}
+
+wait_state() {
+  n=0
+  while [ "$n" -lt "$WAIT_ASSOC" ]; do
+    st=$(cli status 2>/dev/null | $BB sed -n 's/^wpa_state=//p')
+    [ "$st" = COMPLETED ] && return 0
+    $BB sleep 1
+    n=$((n + 1))
+  done
+  return 1
+}
+
+wait_ip() {
+  n=0
+  while [ "$n" -lt "$WAIT_IP" ]; do
+    $BB ip -4 -o addr show dev "$IFACE" 2>/dev/null | $BB grep -q ' inet ' && return 0
+    $BB sleep 1
+    n=$((n + 1))
+  done
+  return 1
+}
+
+# ---- commands --------------------------------------------------------------------------------
+
+cmd_scan() {
+  need_tools && pick_iface || return 1
+  start_iface "$IFACE" || { err "could not start wpa_supplicant (see $LOG)"; return 1; }
+  say "Scanning on $IFACE..."
+  do_scan
+  table=$(scan_table)
+  if [ -z "$table" ]; then
+    say "No networks found."
+    return 0
+  fi
+  printf '%-8s %-10s %s\n' SIGNAL SECURITY SSID
+  echo "$table" | while IFS="$(printf '\t')" read -r sig sec ssid; do
+    printf '%-8s %-10s %s\n' "${sig} dBm" "$sec" "$ssid"
+  done
+}
+
+cmd_connect() {
+  SSID=$1
+  PASS=$2
+  if [ -z "$SSID" ]; then usage >&2; return 1; fi
+  need_tools && pick_iface || return 1
+  start_iface "$IFACE" || { err "could not start wpa_supplicant (see $LOG)"; return 1; }
+
+  if [ -z "$PASS" ] && [ "$OPEN" = 0 ]; then
+    say "Looking for $SSID..."
+    do_scan
+    flags=$(flags_of "$SSID")
+    case "$flags" in
+      "") need_pass=1 ;;                                  # not seen (hidden or out of range): ask
+      *SAE*|*WPA*|*RSN*|*WEP*) need_pass=1 ;;
+      *) need_pass=0; OPEN=1 ;;                           # seen and without security: open network
+    esac
+    if [ "$need_pass" = 1 ]; then
+      if [ -t 0 ]; then
+        printf 'Password for %s: ' "$SSID" >&2
+        $BB stty -echo 2>/dev/null
+        read -r PASS
+        $BB stty echo 2>/dev/null
+        echo >&2
+      fi
+      if [ -z "$PASS" ]; then
+        err "$SSID needs a password (use: kyanite-wifi connect SSID PASSWORD, or --open for an open network)"
+        return 1
+      fi
+    fi
+  fi
+
+  if [ "$OPEN" = 0 ]; then
+    len=${#PASS}
+    if [ "$len" -lt 8 ] || [ "$len" -gt 63 ]; then
+      err "the password must have between 8 and 63 characters"
+      return 1
+    fi
+  fi
+
+  # replace the network if it was saved already
+  remove_by_ssid "$SSID" quiet
+
+  id=$(cli add_network 2>/dev/null | $BB tail -n1)
+  case "$id" in
+    ""|*[!0-9]*) err "wpa_supplicant did not accept the new network (see $LOG)"; return 1 ;;
+  esac
+
+  hexssid=$(printf '%s' "$SSID" | $BB od -An -v -tx1 | $BB tr -d ' \n')
+  ok=1
+  [ "$(cli set_network "$id" ssid "$hexssid" 2>/dev/null)" = OK ] || ok=0
+  [ "$(cli set_network "$id" scan_ssid 1 2>/dev/null)" = OK ] || ok=0
+  if [ "$OPEN" = 1 ]; then
+    [ "$(cli set_network "$id" key_mgmt NONE 2>/dev/null)" = OK ] || ok=0
+  else
+    [ "$(cli set_network "$id" key_mgmt WPA-PSK SAE 2>/dev/null)" = OK ] || ok=0
+    [ "$(cli set_network "$id" ieee80211w 1 2>/dev/null)" = OK ] || ok=0
+    [ "$(cli set_network "$id" psk "\"$PASS\"" 2>/dev/null)" = OK ] || ok=0
+  fi
+  if [ "$ok" = 0 ]; then
+    cli remove_network "$id" > /dev/null 2>&1
+    err "wpa_supplicant rejected the network settings (check the name and the password)"
+    return 1
+  fi
+
+  say "Connecting to $SSID on $IFACE..."
+  cli select_network "$id" > /dev/null 2>&1
+  if wait_state; then
+    say "Associated with $SSID. Waiting for an address..."
+    if wait_ip; then
+      addr=$($BB ip -4 -o addr show dev "$IFACE" | $BB awk '{print $4; exit}')
+      say "Connected: $addr"
+      result=0
+    else
+      say "Associated, but no address was received yet (DHCP keeps trying in the background)."
+      result=0
+    fi
+  else
+    st=$(cli status 2>/dev/null | $BB sed -n 's/^wpa_state=//p')
+    err "could not connect to $SSID (state: ${st:-unknown})"
+    case "$st" in
+      4WAY_HANDSHAKE|ASSOCIATING|ASSOCIATED|DISCONNECTED|SCANNING)
+        err "the password may be wrong, or the network is out of range" ;;
+    esac
+    err "the network stays saved; remove it with: kyanite-wifi forget \"$SSID\""
+    result=1
+  fi
+  # select_network disabled the other saved networks while connecting: enable them again, then save
+  cli enable_network all > /dev/null 2>&1
+  cli save_config > /dev/null 2>&1
+  return $result
+}
+
+# remove the saved network called $1 (id looked up in the list). Returns 1 if there was none.
+remove_by_ssid() {
+  ssid=$1
+  found=1
+  # list_networks: "network id<TAB>ssid<TAB>bssid<TAB>flags"
+  ids=$(cli list_networks 2>/dev/null | $BB awk -F'\t' -v s="$ssid" 'NR > 1 && $2 == s { print $1 }')
+  for id in $ids; do
+    cli remove_network "$id" > /dev/null 2>&1
+    found=0
+  done
+  if [ "$found" = 0 ]; then
+    cli save_config > /dev/null 2>&1
+    [ "${2:-}" = quiet ] || say "Forgot $ssid"
+  fi
+  return $found
+}
+
+cmd_forget() {
+  if [ -z "$1" ]; then usage >&2; return 1; fi
+  need_tools && pick_iface || return 1
+  start_iface "$IFACE" || { err "could not start wpa_supplicant (see $LOG)"; return 1; }
+  if ! remove_by_ssid "$1"; then
+    err "no saved network called $1"
+    return 1
+  fi
+}
+
+cmd_list() {
+  if [ "$(saved_count)" = 0 ]; then
+    say "No saved networks."
+    return 0
+  fi
+  say "Saved networks:"
+  $BB sed -n 's/^[[:space:]]*ssid="\(.*\)"[[:space:]]*$/  \1/p' "$CONF"
+}
+
+cmd_status() {
+  need_tools || return 1
+  found=0
+  for i in $(wifi_ifaces); do
+    found=1
+    IFACE=$i
+    say "$i:"
+    if pid_alive "$RUN/wpa_supplicant.$i.pid"; then
+      cli status 2>/dev/null | $BB grep -E '^(wpa_state|ssid|freq|ip_address)=' | $BB sed 's/^/  /'
+    else
+      say "  not running (saved networks: $(saved_count))"
+    fi
+    $BB ip -4 -o addr show dev "$i" 2>/dev/null | $BB awk '{print "  address " $4}'
+  done
+  [ "$found" = 1 ] || { err "no wireless interface found"; return 1; }
+}
+
+cmd_country() {
+  cc=$1
+  case "$cc" in
+    [A-Z][A-Z]) ;;
+    *) err "give the country as two capital letters, for example: kyanite-wifi country ES"; return 1 ;;
+  esac
+  need_tools && pick_iface || return 1
+  start_iface "$IFACE" || { err "could not start wpa_supplicant (see $LOG)"; return 1; }
+  if [ "$(cli set country "$cc" 2>/dev/null)" = OK ]; then
+    cli save_config > /dev/null 2>&1
+    say "Regulatory country set to $cc"
+  else
+    err "wpa_supplicant did not accept the country $cc"
+    return 1
+  fi
+}
+
+cmd_start() {
+  need_tools || return 1
+  if [ -n "$IFACE" ]; then
+    list=$IFACE
+  else
+    list=$(wifi_ifaces)
+  fi
+  [ -n "$list" ] || { err "no wireless interface found"; return 1; }
+  for i in $list; do
+    if start_iface "$i"; then
+      say "Wi-Fi started on $i ($(saved_count) saved network(s))"
+    else
+      err "could not start Wi-Fi on $i (see $LOG)"
+    fi
+  done
+}
+
+cmd_stop() {
+  if [ -n "$IFACE" ]; then
+    list=$IFACE
+  else
+    list=$(wifi_ifaces)
+  fi
+  for i in $list; do
+    stop_iface "$i"
+    say "Wi-Fi stopped on $i"
+  done
+}
+
+# Boot: wait for a wireless interface (the driver and its firmware can take a few seconds), then connect
+# if there is a saved network. Silent when the machine has no Wi-Fi.
+cmd_autostart() {
+  cmdline_has kyanite.wifi=off && exit 0
+  [ -x "$WIFI/bin/wpa_supplicant" ] || exit 0
+  $BB mkdir -p "$RUN"
+  n=0
+  list=$(wifi_ifaces)
+  while [ -z "$list" ] && [ "$n" -lt "$WAIT_IFACE" ]; do
+    $BB sleep 1
+    n=$((n + 1))
+    list=$(wifi_ifaces)
+  done
+  [ -n "$list" ] || exit 0
+  count=$(saved_count)
+  if [ "$count" = 0 ]; then
+    log "Wi-Fi: found $(echo $list), no saved network (use: kyanite-wifi connect SSID)"
+    exit 0
+  fi
+  started=""
+  for i in $list; do
+    # an interface that another wpa_supplicant already controls (not ours) is left alone
+    if ! pid_alive "$RUN/wpa_supplicant.$i.pid" && supplicant_running "$i"; then
+      note "$i: already controlled by another wpa_supplicant, skipped"
+      continue
+    fi
+    if start_iface "$i"; then
+      started="$started $i"
+    else
+      log "Wi-Fi: could not start on $i (see $LOG)"
+    fi
+  done
+  [ -n "$started" ] && log "Wi-Fi: connecting on$started ($count saved network(s))"
+  exit 0
+}
+
+# ---- arguments -----------------------------------------------------------------------------------
+
+IFACE=""
+OPEN=0
+npos=0
+ARG1=""; ARG2=""; ARG3=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -i) shift; IFACE=${1:-} ;;
+    --open) OPEN=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) npos=$((npos + 1)); eval "ARG$npos=\$1" ;;
+  esac
+  [ $# -gt 0 ] && shift
+done
+
+case "$ARG1" in
+  scan)      cmd_scan ;;
+  connect)   cmd_connect "$ARG2" "$ARG3" ;;
+  list)      cmd_list ;;
+  forget)    cmd_forget "$ARG2" ;;
+  status)    cmd_status ;;
+  country)   cmd_country "$ARG2" ;;
+  start)     cmd_start ;;
+  stop)      cmd_stop ;;
+  autostart) cmd_autostart ;;
+  ""|help)   usage ;;
+  *)         err "unknown command: $ARG1"; usage >&2; exit 1 ;;
+esac

@@ -33,6 +33,12 @@ if [ -x /usr/lib/kyanite/hw/net-up ]; then
   /usr/lib/kyanite/hw/net-up
 fi
 
+# ---- 1c. Wi-Fi: connect to a saved network in the background (never blocks the boot) ----
+# Only does something if the image has the Wi-Fi tools, a wireless interface shows up and a network was saved.
+if [ -x /usr/lib/kyanite/hw/wifi-up ] && [ -x /usr/lib/kyanite/hw/wifi/bin/wpa_supplicant ]; then
+  /usr/lib/kyanite/hw/wifi-up autostart &
+fi
+
 # ---- 2. console keymap ----------------------------------------------------------------------
 KM=""
 for p in $($BB cat /proc/cmdline); do

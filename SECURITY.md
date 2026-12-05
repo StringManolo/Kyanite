@@ -42,6 +42,7 @@ Kyanite runs in two kinds of environments. Their security properties are very di
 - The kernel, initramfs, kernel modules and firmware come from Alpine and live outside the files managed by `kpkg`. `kpkg upgrade` does not update them, so kernel security fixes require a new image.
 - The installer in the live ISO can erase whole disks and has not been tested on real hardware yet.
 - The disks are not encrypted.
+- Wi-Fi (hardware images): `wpa_supplicant` runs as root, without a sandbox. It comes from Alpine, with its own libraries, and `kpkg upgrade` does not update it. Saved networks are in `/etc/kyanite/wifi.conf` (readable by root only) with their passwords in clear text, on a disk that is not encrypted. The system joins a saved network by itself, so an access point that copies the name of a saved network can attract the connection.
 
 Running Rust code reduces whole classes of memory-safety bugs; it does not make a program free of vulnerabilities (logic errors, unsafe blocks and dependencies still matter).
 
@@ -109,6 +110,9 @@ These are known gaps, tracked in the project roadmap.
 | Disks of the bootable images are not encrypted | Anyone with physical access to the disk can read its contents | Open |
 | The installer can erase whole disks and has not been tested on real hardware | Possible data loss | Open (testing in progress) |
 | Kernel, initramfs, modules and firmware are not updated by `kpkg upgrade` | Kernel security fixes require a new image | Open |
+| `wpa_supplicant` and its libraries (musl, OpenSSL) come from Alpine and are not updated by `kpkg upgrade` | Security fixes for the Wi-Fi stack require a new image | Open |
+| Wi-Fi passwords are stored in clear text in `/etc/kyanite/wifi.conf` (readable by root only) | Anyone with access to the disk can read them (the disks are not encrypted) | Open |
+| Saved networks are joined automatically, including open ones | A rogue access point with the same name can attract the connection | By design |
 | Published image files have no checksum or signature | A downloaded image cannot be authenticated | Open |
 | `build-image.yml` verifies only the SHA256 of the rootfs and only warns when it is missing | A tampered rootfs could end up inside an image | Open |
 | `--mirror` accepts `http://` URLs | Metadata is signed, so a network attacker cannot forge packages, but can read what you download and can withhold updates (a stale index is detected only through the `Valid-Until` and date checks). Prefer HTTPS | Open |

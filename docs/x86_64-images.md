@@ -81,9 +81,27 @@ Wired Ethernet is configured automatically with DHCP at boot (address, route and
 
 The kernel option `kyanite.net=off` disables the automatic setup.
 
+### Wi-Fi
+
+Only in the hardware images (they include the firmware and the Wi-Fi tools). At boot, Kyanite connects by itself to a network you saved before, without delaying the boot.
+
+| Command | What it does |
+|---|---|
+| `kyanite-wifi scan` | List the networks in range |
+| `kyanite-wifi connect SSID [PASSWORD]` | Connect and remember the network. Without a password it asks for one if the network needs it (`--open` forces an open network) |
+| `kyanite-wifi list` / `kyanite-wifi forget SSID` | Show the saved networks / forget one |
+| `kyanite-wifi status` | Connection state and addresses |
+| `kyanite-wifi country ES` | Regulatory country (two letters). It decides which channels can be used: set it if your network does not show up |
+| `kyanite-wifi start` / `kyanite-wifi stop` | Start or stop the connection by hand |
+
+- Open networks and WPA2/WPA3 with a password. Networks that need a user name and certificate (802.1X) are not set up by these commands.
+- Saved networks live in `/etc/kyanite/wifi.conf`, readable by root only. In the live system they are lost when it is closed; the installer keeps the ones saved during the session.
+- If a cable and Wi-Fi are both connected, the cable is preferred.
+- If the PC has several Wi-Fi interfaces, choose one with `-i IFACE`.
+- The kernel option `kyanite.wifi=off` disables the automatic connection at boot.
+
 ### Not included
 
 - Secure Boot support.
-- Wi-Fi (only wired Ethernet is configured for now).
 - Users other than `root`.
 - Swap and extra mount points (init does not read `/etc/fstab`).

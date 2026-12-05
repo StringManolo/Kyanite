@@ -18,6 +18,10 @@ fi
 "$B" mount -t sysfs sysfs "$K_INSTALLER/sys"
 "$B" mount -t tmpfs tmpfs "$K_INSTALLER/tmp"
 "$B" mount -t tmpfs tmpfs "$K_INSTALLER/run"
+# Wi-Fi networks saved in the live session (they live in the running system, not in the read-only
+# system image the installer copies from) are handed to the installer, which keeps them.
+WIFI_CONF=${K_WIFI_CONF:-/etc/kyanite/wifi.conf}
+[ -s "$WIFI_CONF" ] && "$B" cp "$WIFI_CONF" "$K_INSTALLER/run/wifi.conf" 2>/dev/null && "$B" chmod 600 "$K_INSTALLER/run/wifi.conf"
 "$B" mount -o bind "$K_ROOTFS" "$K_INSTALLER/src/rootfs"
 "$B" mount -o bind "$K_MEDIUM" "$K_INSTALLER/src/medium"
 [ -d /lib/modules ] && "$B" mount -o bind /lib/modules "$K_INSTALLER/lib/modules"

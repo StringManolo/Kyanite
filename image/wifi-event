@@ -1,0 +1,48 @@
+#!/usr/lib/kyanite/hw/busybox sh
+# Event handler for wpa_cli (wpa_cli -a). It runs as: wifi-event <interface> <CONNECTED|DISCONNECTED>
+# CONNECTED starts DHCP on the interface; DISCONNECTED stops it and removes the address.
+# Uses only the static busybox shipped next to it.
+# The *KYANITE_* variables only exist so the script can be tested away from a real system.
+
+BB=${KYANITE_BB:-/usr/lib/kyanite/hw/busybox}
+SCRIPT=${KYANITE_UDHCPC_SCRIPT:-/usr/lib/kyanite/hw/udhcpc-script}
+RUN=${KYANITE_RUN:-/run/kyanite}
+LOG=${KYANITE_NETLOG:-$RUN/net.log}
+
+IFACE=$1
+EVENT=$2
+
+note() { echo "$($BB date +%T 2>/dev/null) $IFACE: $*" >> "$LOG" 2>/dev/null; }
+
+# Accept only plain interface names (wpa_cli passes what the driver reports).
+case "$IFACE" in
+  ""|*[!A-Za-z0-9_.-]*) exit 0 ;;
+esac
+
+PIDFILE=$RUN/udhcpc.$IFACE.pid
+
+stop_dhcp() {
+  if [ -r "$PIDFILE" ]; then
+    pid=$($BB cat "$PIDFILE" 2>/dev/null)
+    [ -n "$pid" ] && $BB kill "$pid" 2>/dev/null
+    $BB rm -f "$PIDFILE"
+  fi
+}
+
+case "$EVENT" in
+  CONNECTED)
+    note "associated, starting DHCP"
+    stop_dhcp
+    $BB modprobe af_packet 2>/dev/null     # udhcpc needs raw packet sockets (already built in on most kernels)
+    $BB ip link set dev "$IFACE" up 2>/dev/null
+    # Same retry options as the wired setup (net-up). It is started in the background right away:
+    # wpa_cli waits for this script, and it must keep handling events (for example a disconnection).
+    $BB udhcpc -i "$IFACE" -s "$SCRIPT" -p "$PIDFILE" -t 5 -T 3 -A 10 >> "$LOG" 2>&1 &
+    ;;
+  DISCONNECTED)
+    note "disconnected"
+    stop_dhcp
+    $BB ip -4 addr flush dev "$IFACE" 2>/dev/null
+    ;;
+esac
+exit 0

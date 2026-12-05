@@ -53,7 +53,7 @@ if [ "${VARIANT:-vm}" = hardware ]; then
     linux-firmware-rtw89 linux-firmware-rtl_bt linux-firmware-brcm linux-firmware-cypress
     linux-firmware-ath9k_htc linux-firmware-ath10k linux-firmware-ath11k linux-firmware-ath12k
     linux-firmware-mediatek linux-firmware-ralink linux-firmware-qca linux-firmware-bnx2
-    linux-firmware-bnx2x linux-firmware-other sof-firmware"
+    linux-firmware-bnx2x linux-firmware-other sof-firmware wireless-regdb"
   for pkg in $FW_PKGS; do
     if apk add --no-cache "$pkg" >/dev/null 2>&1; then
       echo "firmware: installed $pkg"
@@ -70,9 +70,46 @@ if [ "${VARIANT:-vm}" = hardware ]; then
   du -sh /out/firmware
 fi
 
+# Wi-Fi (hardware variant only): wpa_supplicant and wpa_cli from Alpine, made relocatable.
+# They are dynamic and use musl, while the rootfs uses glibc. So the binaries, the libraries they need and the
+# musl dynamic linker are copied together into hw/wifi and are always started through that linker
+# (see image/wifi-up). Nothing here depends on the rootfs userland.
+if [ "${VARIANT:-vm}" = hardware ]; then
+  apk add --no-cache wpa_supplicant >/dev/null
+  W=/out/hw/wifi
+  mkdir -p "$W/bin" "$W/lib"
+  for t in wpa_supplicant wpa_cli; do
+    p=$(command -v "$t") || { echo "ERROR: $t was not found after installing wpa_supplicant" >&2; exit 1; }
+    cp -L "$p" "$W/bin/$t"
+    # ldd lines look like "libnl-3.so.200 => /usr/lib/libnl-3.so.200 (0x...)": copy each library under its soname
+    ldd "$p" | awk '/=>/ && $3 ~ /^\// && $1 !~ /^libc\.musl/ {print $1, $3}' | while read -r so path; do
+      cp -L "$path" "$W/lib/$so"
+    done
+  done
+  cp -L /lib/ld-musl-x86_64.so.1 "$W/lib/ld-musl-x86_64.so.1"
+
+  # Strict check: run both programs inside a chroot that has ONLY the copied files, so a library that was not
+  # copied cannot be found by accident in the container.
+  CHK=/tmp/wifi-check
+  rm -rf "$CHK"; mkdir -p "$CHK/wifi"
+  cp -a "$W/." "$CHK/wifi/"
+  for t in wpa_supplicant wpa_cli; do
+    if ! chroot "$CHK" /wifi/lib/ld-musl-x86_64.so.1 --library-path /wifi/lib "/wifi/bin/$t" -v >/tmp/wifi-check.out 2>&1; then
+      echo "ERROR: $t does not start from the relocated copy:" >&2
+      cat /tmp/wifi-check.out >&2
+      exit 1
+    fi
+    echo "wifi: $t -> $(head -n1 /tmp/wifi-check.out)"
+  done
+  rm -rf "$CHK"
+  echo "wifi: libraries copied: $(ls "$W/lib" | tr '\n' ' ')"
+  du -sh "$W"
+  [ -e /out/firmware/regulatory.db ] || echo "wifi: warning: regulatory.db is not in the firmware (world regulatory domain only)"
+fi
+
 # Versions of what went into this build (shown in the job summary)
 apk list -I 2>/dev/null | awk '{print $1}' \
-  | grep -E "^(linux-$FLAVOR|mkinitfs|busybox-static|kbd-bkeymaps|linux-firmware|sof-firmware)" > /out/versions.txt || true
+  | grep -E "^(linux-$FLAVOR|mkinitfs|busybox-static|kbd-bkeymaps|linux-firmware|sof-firmware|wpa_supplicant|wireless-regdb|libnl3)" > /out/versions.txt || true
 
 chmod -R a+rX /out
 ls -lh /out

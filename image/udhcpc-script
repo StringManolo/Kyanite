@@ -7,6 +7,10 @@
 BB=${KYANITE_BB:-/usr/lib/kyanite/hw/busybox}
 RESOLV=${KYANITE_RESOLV:-/etc/resolv.conf}
 LOG=${KYANITE_NETLOG:-/run/kyanite/net.log}
+SYSNET=${KYANITE_SYSNET:-/sys/class/net}
+
+# Wi-Fi interfaces get a higher route metric than wired ones, so a cable wins when both are connected.
+is_wireless() { [ -d "$SYSNET/$1/wireless" ] || [ -d "$SYSNET/$1/phy80211" ]; }
 
 note() { echo "$($BB date +%T 2>/dev/null) $interface: $*" >> "$LOG" 2>/dev/null; }
 
@@ -22,12 +26,22 @@ case "$1" in
     $BB ip link set dev "$interface" up
     # default route through the first router offered
     $BB ip route del default dev "$interface" 2>/dev/null
+    metric=""
+    if is_wireless "$interface"; then metric="metric 600"; fi
     for r in $router; do
-      $BB ip route add default via "$r" dev "$interface" 2>/dev/null
+      $BB ip route add default via "$r" dev "$interface" $metric 2>/dev/null
       break
     done
-    # DNS: written to a temporary file and moved over resolv.conf (this also replaces a symlink)
-    if [ -n "$dns" ]; then
+    # DNS: written to a temporary file and moved over resolv.conf (this also replaces a symlink).
+    # A Wi-Fi lease does not replace the DNS servers while a default route of another interface exists
+    # (the wired connection is preferred).
+    keep_dns=0
+    if is_wireless "$interface" \
+       && [ -n "$($BB ip route show default 2>/dev/null | $BB grep -v " dev $interface")" ]; then
+      keep_dns=1
+      note "DNS kept (another connection has the default route)"
+    fi
+    if [ -n "$dns" ] && [ "$keep_dns" = 0 ]; then
       {
         [ -n "$domain" ] && echo "search $domain"
         for d in $dns; do echo "nameserver $d"; done
