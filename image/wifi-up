@@ -141,6 +141,9 @@ start_iface() {
   i=$1
   ensure_conf
   unblock_rfkill
+  # wpa_supplicant talks EAPOL through PF_PACKET sockets: in Alpine kernels that is the af_packet module (net-up
+  # loads it too, but this script must not depend on the order of things). No-op when built in.
+  $BB modprobe af_packet 2>/dev/null
   $BB ip link set dev "$i" up 2>/dev/null
   # already running (started before, or by someone else): leave it alone
   if pid_alive "$RUN/wpa_supplicant.$i.pid" || supplicant_running "$i"; then
@@ -337,8 +340,12 @@ cmd_connect() {
   if [ "$OPEN" = 1 ]; then
     [ "$(cli set_network "$id" key_mgmt NONE 2>/dev/null)" = OK ] || ok=0
   else
-    [ "$(cli set_network "$id" key_mgmt WPA-PSK SAE 2>/dev/null)" = OK ] || ok=0
-    [ "$(cli set_network "$id" ieee80211w 1 2>/dev/null)" = OK ] || ok=0
+    if [ "$(cli set_network "$id" key_mgmt WPA-PSK SAE 2>/dev/null)" != OK ]; then
+      # a wpa_supplicant built without WPA3 (SAE) does not know that value: plain WPA2 then
+      [ "$(cli set_network "$id" key_mgmt WPA-PSK 2>/dev/null)" = OK ] || ok=0
+    fi
+    # protected management frames: optional (WPA3-only networks need them; not every build has the setting)
+    cli set_network "$id" ieee80211w 1 > /dev/null 2>&1
     [ "$(cli set_network "$id" psk "\"$PASS\"" 2>/dev/null)" = OK ] || ok=0
   fi
   if [ "$ok" = 0 ]; then

@@ -778,6 +778,8 @@ network={
 }
 AP
 $BB ip link set dev wlan1 up
+# wpa_supplicant needs PF_PACKET sockets (a module in Alpine kernels). This test does not run hw-setup, which loads it.
+$BB modprobe af_packet
 # the wpa_supplicant of Alpine has no -f (log file) option: it runs in the background and its messages go to the log
 $LD $W/bin/wpa_supplicant -i wlan1 -D nl80211 -c /run/kyanite/ap.conf < /dev/null > /run/kyanite/ap.log 2>&1 &
 ap_enabled() { $BB grep -q AP-ENABLED /run/kyanite/ap.log 2>/dev/null; }

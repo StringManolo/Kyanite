@@ -33,9 +33,8 @@ cat > "$T/bin/bb" <<'EOF'
 exec "$@"
 EOF
 
-for cmd in modprobe stty; do
-  printf '#!/bin/sh\nexit 0\n' > "$T/bin/$cmd"
-done
+printf '#!/bin/sh\nexit 0\n' > "$T/bin/stty"
+printf '#!/bin/sh\necho "modprobe $*" >> "$T/modprobe.log"\nexit 0\n' > "$T/bin/modprobe"
 # sleep: waits a moment (so background fakes can finish), whatever the script asks for
 printf '#!/bin/sh\nexec /bin/sleep 0.05\n' > "$T/bin/sleep"
 
@@ -173,7 +172,9 @@ elif cmd == "set_network":
     n = find(a[0]); key = a[1]; val = " ".join(a[2:])
     if n is None or (key == "psk" and any(ord(c) < 32 for c in val)): print("FAIL"); sys.exit(0)
     if key == "ssid": n["ssid"] = bytes.fromhex(val).decode("utf-8", "replace")
-    elif key == "key_mgmt": n["key_mgmt"] = val
+    elif key == "key_mgmt":
+        if "SAE" in val and os.environ.get("KYANITE_FAKE_NO_SAE"): print("FAIL"); sys.exit(0)
+        n["key_mgmt"] = val
     elif key == "psk": n["psk"] = val.strip('"')
     n.setdefault("opts", {})[key] = val
     save(); print("OK")
@@ -249,7 +250,7 @@ check() {
 }
 has()  { grep -qF -- "$2" <<<"$1"; check "$3" $?; }
 hasnt() { ! grep -qF -- "$2" <<<"$1"; check "$3" $?; }
-reset_state() { rm -rf "$T/state"/* "$T/run"/* "$T/etc"/*; : > "$T/ip.log"; : > "$T/udhcpc.log"; : > "$T/wpa.log"; }
+reset_state() { rm -rf "$T/state"/* "$T/run"/* "$T/etc"/*; : > "$T/ip.log"; : > "$T/udhcpc.log"; : > "$T/wpa.log"; : > "$T/modprobe.log"; }
 
 printf '00:11:22:33:44:55\t2437\t-48\t[WPA2-PSK-CCMP][ESS]\tHomeNet\n00:11:22:33:44:66\t2462\t-60\t[WPA2-PSK-CCMP][ESS]\tHomeNet\n00:11:22:33:44:77\t5180\t-71\t[RSN-SAE-CCMP][ESS]\tSecure3\naa:bb:cc:dd:ee:ff\t2412\t-80\t[ESS]\tCafeFree\n00:00:00:00:00:01\t2412\t-55\t[ESS]\t\n' > "$T/scan.txt"
 
@@ -281,6 +282,7 @@ out=$(wifi autostart)
 has "$out" "connecting on wlan0 (1 saved network(s))" "boot with a saved network connects"
 grep -q "wpa_supplicant started on wlan0 with 1 network" "$T/wpa.log"; check "  ... starts wpa_supplicant with the saved configuration" $?
 grep -q "event handler on wlan0" "$T/wpa.log"; check "  ... starts the wpa_cli event handler" $?
+grep -q "modprobe af_packet" "$T/modprobe.log"; check "  ... loads af_packet itself (wpa_supplicant needs PF_PACKET sockets)" $?
 grep -q '^ctrl_interface=' "$T/etc/wifi.conf"; check "  ... adds ctrl_interface to a hand-written config" $?
 [ "$(stat -c %a "$T/etc/wifi.conf")" = 600 ]; check "  ... configuration readable by root only (600)" $?
 out=$(wifi autostart)
@@ -331,6 +333,12 @@ grep -q 'psk="other-pass-123"' "$T/etc/wifi.conf"; check "  ... with the new pas
 
 out=$(wifi connect Secure3 "wpa3-password"); rc=$?
 [ $rc = 0 ]; check "connect to a WPA3 network succeeds" $?
+
+export KYANITE_FAKE_NO_SAE=1
+out=$(wifi connect NoSae "no-sae-pass-1"); rc=$?
+unset KYANITE_FAKE_NO_SAE
+[ $rc = 0 ]; check "a wpa_supplicant built without WPA3 (SAE) still connects to WPA2 networks" $?
+grep -A3 'ssid="NoSae"' "$T/etc/wifi.conf" | grep -q 'key_mgmt=WPA-PSK$'; check "  ... falling back to key_mgmt=WPA-PSK" $?
 
 out=$(wifi connect CafeFree); rc=$?
 [ $rc = 0 ]; check "open network is detected from the scan and needs no password" $?
