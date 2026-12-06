@@ -1,0 +1,666 @@
+name: Build bootable x86_64 images (manual)
+
+# Manual only:  gh workflow run build-image.yml
+#
+# Builds two variants, one after the other:
+#   vm        small images for virtual machines (VirtualBox, VMware, QEMU): .img .vdi .vmdk + live ISO
+#   hardware  for real PCs: same, plus linux-firmware; its own artifact
+# Both variants: BIOS + UEFI, driver coldplug at boot, console keymaps, live ISO with an installer that can
+# erase the disk or install alongside Windows (UEFI). Everything is booted in QEMU with screenshots
+# collected in the job summary. Helper scripts live in image/.
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_flavor:
+        description: "Alpine kernel for the vm variant (lts = real-hardware drivers, virt = VMs only). The hardware variant always uses lts."
+        type: choice
+        options: [lts, virt]
+        default: lts
+      image_size_mb:
+        description: "Disk image size in MB for the vm variant (the hardware variant is sized automatically)"
+        default: "1024"
+      expect:
+        description: "Regex (case-insensitive) that Kyanite must print on the serial console after booting"
+        default: "kyanite"
+      release_tag:
+        description: "Optional: existing release tag to upload the images to, one asset per file (empty = do not publish)"
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build (${{ matrix.variant }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        variant: [vm, hardware]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      VARIANT: ${{ matrix.variant }}
+      FLAVOR: ${{ matrix.variant == 'hardware' && 'lts' || inputs.kernel_flavor }}
+      NAME: ${{ matrix.variant == 'hardware' && 'kyanite-x86_64-hw' || 'kyanite-x86_64' }}
+      SIZE_MB: ${{ inputs.image_size_mb }}
+      EXPECT: ${{ inputs.expect }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y grub2-common grub-pc-bin grub-efi-amd64-bin \
+            gdisk dosfstools e2fsprogs squashfs-tools xorriso mtools ntfs-3g \
+            qemu-system-x86 qemu-utils ovmf imagemagick fonts-dejavu-core zip
+
+      - name: Download the x86_64 rootfs of the latest release
+        run: |
+          set -euo pipefail
+          mkdir rootfs
+          TAG=$(gh release view --repo "$REPO" --json tagName -q .tagName)
+          echo "Latest release: $TAG"
+          echo "$TAG" > release-tag.txt
+          gh release download --repo "$REPO" --pattern '*x86_64*.tar.xz' --dir rootfs
+          gh release download --repo "$REPO" --pattern '*x86_64*.tar.xz.sha256' --dir rootfs || true
+          [ "$(ls rootfs/*.tar.xz | wc -l)" = "1" ] || { echo "::error::Expected exactly one x86_64 tar.xz"; ls rootfs; exit 1; }
+          cd rootfs
+          if ls *.sha256 >/dev/null 2>&1; then sha256sum -c *.sha256; else echo "::warning::No sha256 file, not verifying"; fi
+
+      - name: Kernel, initramfs, firmware and installer layer (Alpine)
+        run: |
+          set -euo pipefail
+          mkdir -p kernel-out
+          docker run --rm -e FLAVOR -e VARIANT -v "$PWD/kernel-out:/out" -v "$PWD/image:/image:ro" \
+            alpine:3 sh /image/alpine-kernel.sh
+          docker run --name kyinst alpine:3 sh -eu -c '
+            apk add --no-cache busybox-static e2fsprogs dosfstools sgdisk grub grub-bios grub-efi efibootmgr >/dev/null
+            apk add --no-cache sfdisk cfdisk >/dev/null 2>&1 || apk add --no-cache util-linux-misc >/dev/null
+            mkdir -p /src/rootfs /src/medium /target /mnt/esp /lib/modules /tmp /run /usr/local/bin /usr/local/sbin /usr/local/share/kyanite
+          '
+          sudo mkdir -p stage/installer
+          docker export kyinst | sudo tar -x -C stage/installer --numeric-owner
+          docker rm kyinst >/dev/null
+          sudo install -m 755 image/kyanite-install.sh stage/installer/usr/local/bin/kyanite-install.sh
+          sudo install -m 755 image/installer-wrapper.sh stage/installer/usr/local/sbin/kyanite-install-wrapper
+          sudo install -m 644 image/grub.cfg.in stage/installer/usr/local/share/kyanite/grub.cfg.in
+          ls -lh kernel-out
+
+      - name: Prepare the rootfs tree
+        run: |
+          set -euo pipefail
+          sudo mkdir -p stage/root
+          sudo tar -xpf rootfs/*.tar.xz -C stage/root --numeric-owner
+          if ! sudo test -e stage/root/sbin/init && ! sudo test -L stage/root/sbin/init; then
+            echo "::error::The rootfs has no /sbin/init at the top of the tar (is there a parent directory?)"
+            sudo ls -la stage/root
+            exit 1
+          fi
+          sudo mkdir -p stage/root/proc stage/root/sys stage/root/dev stage/root/run stage/root/tmp stage/root/mnt
+
+          # kernel modules inside the rootfs (modprobe / coldplug after boot)
+          if sudo test -L stage/root/lib; then LIBDIR=stage/root/usr/lib; else LIBDIR=stage/root/lib; fi
+          sudo mkdir -p "$LIBDIR/modules"
+          sudo cp -a kernel-out/modules/. "$LIBDIR/modules"/
+
+          # hardware helpers: driver coldplug at boot + console keymaps
+          HWDIR=stage/root/usr/lib/kyanite/hw
+          sudo mkdir -p "$HWDIR" stage/root/usr/share
+          sudo install -m 755 kernel-out/hw/busybox "$HWDIR/busybox"
+          # the kernel runs this to load modules on demand (hw-setup points /proc/sys/kernel/modprobe to it)
+          sudo ln -sf busybox "$HWDIR/modprobe"
+          sudo install -m 755 image/hw-setup "$HWDIR/hw-setup"
+          sudo install -m 755 image/boot-init "$HWDIR/boot-init"
+          sudo install -m 755 image/net-up "$HWDIR/net-up"
+          sudo install -m 755 image/udhcpc-script "$HWDIR/udhcpc-script"
+          sudo mkdir -p stage/root/usr/local/sbin
+          sudo ln -sf /usr/lib/kyanite/hw/net-up stage/root/usr/local/sbin/kyanite-net
+          # Wi-Fi (hardware variant only): wpa_supplicant from Alpine with its own libraries, and the scripts that use it
+          if [ "$VARIANT" = hardware ]; then
+            sudo mkdir -p "$HWDIR/wifi"
+            sudo cp -a kernel-out/hw/wifi/. "$HWDIR/wifi"/
+            sudo install -m 755 image/wifi-up "$HWDIR/wifi-up"
+            sudo install -m 755 image/wifi-event "$HWDIR/wifi-event"
+            sudo ln -sf /usr/lib/kyanite/hw/wifi-up stage/root/usr/local/sbin/kyanite-wifi
+          fi
+          sudo cp -a kernel-out/bkeymaps stage/root/usr/share/bkeymaps
+
+          # firmware (hardware variant only)
+          if [ "$VARIANT" = hardware ]; then
+            sudo mkdir -p "$LIBDIR/firmware"
+            sudo cp -a kernel-out/firmware/. "$LIBDIR/firmware"/
+          fi
+
+          TREE_MB=$(sudo du -sm stage/root | cut -f1)
+          echo "rootfs tree: ${TREE_MB} MB"
+          if [ "$VARIANT" = hardware ]; then
+            IMG_MB=$(( TREE_MB + 256 + 768 )); TARGET_SIZE=8G; INSTALL_LIMIT=900; SQ_COMP="-comp xz -Xbcj x86"
+          else
+            IMG_MB=$SIZE_MB; TARGET_SIZE=2G; INSTALL_LIMIT=300; SQ_COMP="-comp gzip"
+          fi
+          {
+            echo "IMG_MB=$IMG_MB"
+            echo "TARGET_SIZE=$TARGET_SIZE"
+            echo "INSTALL_LIMIT=$INSTALL_LIMIT"
+            echo "SQ_COMP=$SQ_COMP"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the disk image (GPT, BIOS + UEFI)
+        id: img
+        run: |
+          set -euo pipefail
+          IMG="$NAME.img"
+          truncate -s "${IMG_MB}M" "$IMG"
+
+          # p1: bios_grub (1 MiB) | p2: KYBOOT FAT32 (grub, kernel, initramfs) | p3: kyroot ext4 (rootfs)
+          sgdisk -o "$IMG"
+          sgdisk -n 1:2048:4095 -t 1:ef02 -c 1:biosboot -A 1:set:2 "$IMG"
+          sgdisk -n 2:0:+256M   -t 2:ef00 -c 2:KYBOOT "$IMG"
+          sgdisk -n 3:0:0       -t 3:8300 -c 3:kyroot "$IMG"
+
+          LOOP=$(sudo losetup --find --show --partscan "$IMG")
+          cleanup() { sudo umount mnt/esp mnt/root 2>/dev/null || true; sudo losetup -d "$LOOP" 2>/dev/null || true; }
+          trap cleanup EXIT
+          sudo udevadm settle || true
+          for i in 1 2 3 4 5 6 7 8 9 10; do [ -b "${LOOP}p3" ] && break; sleep 1; done
+
+          ROOT_UUID=$(uuidgen)
+          sudo mkfs.vfat -F 32 -n KYBOOT "${LOOP}p2"
+          sudo mkfs.ext4 -q -L kyroot -U "$ROOT_UUID" "${LOOP}p3"
+          mkdir -p mnt/root mnt/esp
+          sudo mount "${LOOP}p3" mnt/root
+          sudo mount "${LOOP}p2" mnt/esp
+
+          sudo cp -a stage/root/. mnt/root/
+
+          sudo mkdir -p mnt/esp/boot/grub
+          sudo cp kernel-out/vmlinuz mnt/esp/vmlinuz
+          sudo cp kernel-out/initramfs mnt/esp/initramfs
+          # same template the installer uses (image/grub.cfg.in)
+          sed -e "s#@ROOT_UUID@#${ROOT_UUID}#g" \
+              -e "s#@KINIT@#/usr/lib/kyanite/hw/boot-init#g" \
+              -e "s#@KPREFIX@##g" image/grub.cfg.in | sudo tee mnt/esp/boot/grub/grub.cfg >/dev/null
+          sudo grub-editenv mnt/esp/boot/grub/grubenv create
+          sudo grub-install --target=i386-pc --boot-directory=mnt/esp/boot \
+            --modules="part_gpt fat" --no-floppy "$LOOP"
+          sudo grub-install --target=x86_64-efi --efi-directory=mnt/esp \
+            --boot-directory=mnt/esp/boot --modules="part_gpt fat" --removable --no-nvram
+
+          sync
+          sudo umount mnt/esp mnt/root
+          sudo losetup -d "$LOOP"
+          trap - EXIT
+
+          if [ "$VARIANT" = vm ]; then
+            qemu-img convert -f raw -O vdi  "$IMG" "$NAME.vdi"
+            qemu-img convert -f raw -O vmdk "$IMG" "$NAME.vmdk"
+          fi
+
+          if [ "$VARIANT" = hardware ]; then
+            cat > README.txt <<'EOF'
+          Kyanite x86_64 - HARDWARE image set (for real PCs; includes linux-firmware)
+
+          kyanite-x86_64-hw-live.iso   Live system with installer. Write it to a USB stick with Rufus in "DD Image" mode
+                                       (or balenaEtcher / dd). Boot the PC from it in UEFI or BIOS mode.
+          kyanite-x86_64-hw.img        The same system already installed on a disk image: write it to a USB stick with
+                                       Rufus in "DD Image" mode, or use it as a virtual disk.
+
+          BEFORE YOU BOOT
+            - Secure Boot must be DISABLED (the bootloader and kernel are not signed).
+            - If the NVMe/SATA disk is not visible, switch the SATA mode from RAID/Intel RST to AHCI in the firmware setup.
+            - Keyboard layout: the GRUB menu has a "keyboard layout" submenu (es, de, fr, it, gb, pt, br-abnt2).
+
+          INSTALLING (from the live system): run  /usr/local/sbin/kyanite-install
+            1) Erase the whole disk and install Kyanite (BIOS and UEFI).
+            2) Install alongside the existing system: keeps Windows and your data. Needs 2 GiB of free space.
+               Shrink the Windows partition from Windows first (Disk Management); if the disk is encrypted with
+               BitLocker, suspend it first. Kyanite gets its own partition and the GRUB menu gets a "Windows" entry.
+                 - UEFI + GPT disk: reuses the existing EFI System Partition. Boot the live system in UEFI mode.
+                 - BIOS + MBR disk: needs a free primary partition slot and 1 MiB free before the first partition;
+                   GRUB goes to the MBR and chainloads Windows. Boot the live system in BIOS mode.
+               You can also choose Windows or Kyanite from the firmware boot menu.
+            3) Manual: partition the disks yourself with cfdisk, then choose the system partition (formatted as ext4)
+               and, on UEFI, the EFI System Partition (reused). On BIOS with a GPT disk create a 1 MiB "BIOS boot"
+               partition first. Swap and extra mount points are not offered yet (the init does not read /etc/fstab).
+
+          NETWORK: wired Ethernet is configured automatically with DHCP at boot (address, route and DNS).
+            kyanite-net            retry (for example after plugging in a USB adapter)
+            kyanite-net status     show addresses, default route and DNS servers
+            kyanite.net=off        kernel command line option that disables the automatic setup
+
+          WI-FI: at boot, if a Wi-Fi network was saved before, Kyanite connects to it by itself (it never delays the boot).
+            kyanite-wifi scan                      list the networks in range
+            kyanite-wifi connect SSID [PASSWORD]   connect and remember the network (asks for the password if you omit it)
+            kyanite-wifi list | forget SSID        saved networks | forget one
+            kyanite-wifi status                    connection state and addresses
+            kyanite-wifi country ES                regulatory country (two letters; it can limit or enable channels)
+            kyanite.wifi=off                       kernel command line option that disables the automatic connection
+            WPA2 and WPA3 (password) and open networks. Networks that need a user name and certificate (802.1X) are
+            not set up by these commands. A cable connection is preferred when both are available.
+            Saved networks are lost when the live system is closed; the installer keeps the ones saved in the live session.
+
+          NOT INCLUDED: Secure Boot support.
+          EOF
+          else
+            cat > README.txt <<'EOF'
+          Kyanite x86_64 - VM image set (small images for virtual machines)
+
+          kyanite-x86_64.vdi   VirtualBox disk (create a Linux 64-bit VM and use this existing disk).
+          kyanite-x86_64.vmdk  VMware disk.
+          kyanite-x86_64.img   Raw disk image (QEMU, or USB with Rufus in "DD Image" mode).
+          kyanite-x86_64-live.iso   Live system with installer; mount it as a CD. In VirtualBox enable EFI only if you want UEFI.
+                                    Inside it run /usr/local/sbin/kyanite-install (automatic, alongside, or manual partitioning).
+
+          QEMU: use  -cpu max  (the default CPU model lacks instructions that some programs need, e.g. vim).
+          Network: wired Ethernet gets its address by DHCP at boot (VirtualBox NAT, VMware and QEMU work out of the box).
+                   kyanite-net retries it, kyanite-net status shows it, kyanite.net=off on the kernel command line disables it.
+          For real PCs use the "hardware" image set (it includes firmware and Wi-Fi support).
+          EOF
+          fi
+          ls -lh "$NAME".* README.txt
+
+      - name: Build the live ISO (+ test variants)
+        id: iso
+        run: |
+          set -euo pipefail
+          mkdir -p isodir/boot/grub isodir/kyanite
+          cp kernel-out/vmlinuz isodir/boot/vmlinuz
+          cp kernel-out/initramfs isodir/boot/initramfs
+          cp kernel-out/initramfs-live isodir/boot/initramfs-live
+          sudo mksquashfs stage/root isodir/kyanite/rootfs.squashfs $SQ_COMP -noappend -quiet
+          sudo mksquashfs stage/installer isodir/kyanite/installer.squashfs -comp gzip -noappend -quiet
+          sudo chown -R "$(id -u):$(id -g)" isodir
+          cat > isodir/boot/grub/grub.cfg <<'EOF'
+          set timeout=5
+          set default=0
+          set extra=""
+          # Marker files that only exist in the CI test ISOs
+          if [ -e /kyanite-serial ]; then set extra="console=ttyS0,115200"; fi
+          if [ -e /kyanite-autoinstall ]; then set extra="$extra kyanite.autoinstall=auto"; fi
+          if [ -e /kyanite-alongside ]; then set extra="$extra kyanite.mode=alongside"; fi
+          if [ -e /kyanite-manual.cfg ]; then
+            source /kyanite-manual.cfg
+            set extra="$extra kyanite.mode=manual kyanite.root=$kyroot kyanite.esp=$kyesp"
+          fi
+
+          function kyboot {
+            linux /boot/vmlinuz console=tty0 $extra kyanite.keymap=$1
+            initrd /boot/initramfs-live
+          }
+
+          menuentry "Kyanite (live)" {
+            kyboot us
+          }
+          submenu "Kyanite (live) - keyboard layout" {
+            menuentry "Spanish (es)" {
+              kyboot es
+            }
+            menuentry "German (de)" {
+              kyboot de
+            }
+            menuentry "French (fr)" {
+              kyboot fr
+            }
+            menuentry "Italian (it)" {
+              kyboot it
+            }
+            menuentry "British (gb)" {
+              kyboot gb
+            }
+            menuentry "Portuguese (pt)" {
+              kyboot pt
+            }
+            menuentry "Brazilian (br-abnt2)" {
+              kyboot br-abnt2
+            }
+          }
+          EOF
+
+          make_iso() {   # make_iso OUTPUT [marker files...]   (MANUAL_CFG env -> /kyanite-manual.cfg)
+            local out=$1; shift
+            local tmp; tmp=$(mktemp -d -p .)
+            cp -al isodir/. "$tmp"/
+            for m in "$@"; do touch "$tmp/$m"; done
+            if [ -n "${MANUAL_CFG:-}" ]; then printf '%s\n' "$MANUAL_CFG" > "$tmp/kyanite-manual.cfg"; fi
+            grub-mkrescue -o "$out" "$tmp"
+            rm -rf "$tmp"
+          }
+          make_iso "$NAME-live.iso"
+          make_iso test-live.iso kyanite-serial
+          make_iso test-install.iso kyanite-serial kyanite-autoinstall
+          make_iso test-install-alongside.iso kyanite-serial kyanite-autoinstall kyanite-alongside
+          MANUAL_CFG=$'set kyroot=/dev/sda2\nset kyesp=/dev/sda1' make_iso test-manual-uefi.iso kyanite-serial kyanite-autoinstall
+          MANUAL_CFG=$'set kyroot=/dev/sda1\nset kyesp=' make_iso test-manual-bios.iso kyanite-serial kyanite-autoinstall
+          ls -lh ./*.iso
+
+      - name: Tests - disk image (BIOS/UEFI x SATA/USB)
+        if: ${{ !cancelled() && steps.img.outcome == 'success' }}
+        run: |
+          set +e   # the default Actions shell is `bash -e`; failures are handled by hand here
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+          cp --sparse=always "$NAME.img" test-disk.img
+          set_serial_entry test-disk.img
+          for fw in bios uefi; do
+            for bus in sata usb; do
+              if [ "$bus" = sata ]; then
+                dev="-device ide-hd,drive=d0,bus=ide.0,bootindex=0"
+              else
+                dev="-device qemu-xhci,id=xhci -device usb-storage,bus=xhci.0,drive=d0,bootindex=0"
+              fi
+              run_vm "disk-$fw-$bus" "$EXPECT" 0 $(fw_args "$fw") \
+                -drive if=none,id=d0,file=test-disk.img,format=raw,snapshot=on $dev || true
+            done
+          done
+          exit 0
+
+      - name: Tests - smoke (network + DHCP, USB keyboard driver, firmware, editor)
+        if: ${{ !cancelled() && steps.img.outcome == 'success' }}
+        run: |
+          set +e
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+          make_smoke_image "$NAME.img" test-smoke.img
+          if [ "$VARIANT" = hardware ]; then
+            SMOKE_EXPECT='KYANITE-SMOKE summary editor=[^ ]+ net=ok kbd=ok ip=ok route=ok dns=ok fw=[1-9]'
+            export NEED_FW=1
+          else
+            SMOKE_EXPECT='KYANITE-SMOKE summary editor=[^ ]+ net=ok kbd=ok ip=ok route=ok dns=ok'
+          fi
+          DEVS="-device e1000,netdev=n0 -netdev user,id=n0 -device qemu-xhci,id=xhci -device usb-kbd,bus=xhci.0"
+          # Basic CPU in pure emulation (what QEMU gives you without -cpu, e.g. inside proot on a phone).
+          # Network and drivers must work there too; the editor result is only informational.
+          VM_ACCEL=tcg VM_CPU=qemu64 LIMIT=360 run_vm "smoke-qemu64-tcg" "$SMOKE_EXPECT" 0 \
+            -drive if=none,id=d0,file=test-smoke.img,format=raw,snapshot=on \
+            -device ide-hd,drive=d0,bus=ide.0,bootindex=0 $DEVS || true
+          # Full CPU (KVM when the runner allows it)
+          run_vm "smoke-max" "$SMOKE_EXPECT" 0 \
+            -drive if=none,id=d0,file=test-smoke.img,format=raw,snapshot=on \
+            -device ide-hd,drive=d0,bus=ide.0,bootindex=0 $DEVS || true
+          exit 0
+
+      - name: Tests - internet (kpkg update, kpkg add curl, HTTPS fetch)
+        if: ${{ !cancelled() && steps.img.outcome == 'success' }}
+        run: |
+          set +e   # the default Actions shell is `bash -e`; failures are handled by hand here
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+          make_nettest_image "$NAME.img" test-nettest.img
+          # the guest runs: kpkg update && kpkg add curl && curl https://example.com
+          # and passes when the page contains <title>Example Domain</title> (QEMU user networking, runner internet)
+          LIMIT=480 run_vm "nettest-kpkg-curl" 'KYANITE-NETTEST: result OK' 0 \
+            -drive if=none,id=d0,file=test-nettest.img,format=raw,snapshot=on \
+            -device ide-hd,drive=d0,bus=ide.0,bootindex=0 \
+            -device e1000,netdev=n0 -netdev user,id=n0 || true
+          exit 0
+
+      - name: Tests - Wi-Fi (virtual radios, connect, DHCP, reconnect at boot)
+        if: ${{ !cancelled() && steps.img.outcome == 'success' && matrix.variant == 'hardware' }}
+        run: |
+          set +e
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+          # A DHCP server for the test: Alpine's static busybox has no udhcpd, busybox-extras has it. Only added to the test
+          # copy of the image. If it cannot be fetched, the test still checks that the DHCP client is started.
+          mkdir -p test-extra
+          docker run --rm -v "$PWD/test-extra:/out" alpine:3 sh -c '
+            apk add --no-cache busybox-extras >/dev/null 2>&1 &&
+            b=$(command -v busybox-extras) && "$b" --list | grep -qx udhcpd && cp "$b" /out/busybox-extras
+          ' || true
+          [ -f test-extra/busybox-extras ] && echo "busybox-extras (udhcpd) fetched for the Wi-Fi test" \
+            || echo "::notice::udhcpd not available: the Wi-Fi test will not check the DHCP lease"
+          make_wifitest_image "$NAME.img" test-wifitest.img
+          # No real radio is needed: the kernel module mac80211_hwsim creates two virtual ones. wlan1 becomes an access
+          # point (wpa_supplicant in AP mode + busybox udhcpd) and the Kyanite tools connect wlan0 to it, get an
+          # address and a route, and reconnect by themselves after a stop (what happens at boot).
+          # VM_SOFT=1: a failure is shown as a warning and does not fail the run. It is meant to become a hard
+          # check once it has passed on the real runners. A SKIP (no mac80211_hwsim, no AP mode) is also a warning.
+          VM_SOFT=1 LIMIT=300 run_vm "wifitest-hwsim" 'KYANITE-WIFITEST: result (OK|SKIP)' 0 \
+            -drive if=none,id=d0,file=test-wifitest.img,format=raw,snapshot=on \
+            -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
+          SERIAL="$SHOTS_ROOT/wifitest-hwsim/serial.log"
+          echo "---- what the Wi-Fi test printed ----"
+          grep -a 'KYANITE-WIFITEST' "$SERIAL" 2>/dev/null | tr -cd '\12\40-\176' | head -n 120
+          echo "---- end ----"
+          if grep -qa 'KYANITE-WIFITEST: result SKIP' "$SERIAL" 2>/dev/null; then
+            reason=$(grep -a 'KYANITE-WIFITEST: result SKIP' "$SERIAL" | tr -cd '\40-\176' | head -n1)
+            echo "::warning::the Wi-Fi test was skipped: $reason"
+            record_skip "wifitest-hwsim" "${reason#*result SKIP }"
+          fi
+          exit 0
+
+      - name: Tests - live ISO (BIOS/UEFI x CD/USB)
+        if: ${{ !cancelled() && steps.iso.outcome == 'success' }}
+        run: |
+          set +e
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+          for fw in bios uefi; do
+            run_vm "live-$fw-cdrom" "$EXPECT" 0 $(fw_args "$fw") \
+              -drive if=none,id=cd0,file=test-live.iso,media=cdrom,readonly=on \
+              -device ide-cd,drive=cd0,bus=ide.1,bootindex=0 || true
+            run_vm "live-$fw-usb" "$EXPECT" 0 $(fw_args "$fw") \
+              -drive if=none,id=u0,file=test-live.iso,format=raw,readonly=on \
+              -device qemu-xhci,id=xhci -device usb-storage,bus=xhci.0,drive=u0,bootindex=0 || true
+          done
+          exit 0
+
+      - name: Tests - installer, wipe mode (live -> disk -> boot the installed disk)
+        if: ${{ !cancelled() && steps.iso.outcome == 'success' }}
+        run: |
+          set +e
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+          truncate -s "$TARGET_SIZE" target.img
+          if EXPECT_RAW=1 LIMIT="$INSTALL_LIMIT" run_vm "install-bios" "KYANITE-INSTALL-DONE" 1 \
+              -drive if=none,id=cd0,file=test-install.iso,media=cdrom,readonly=on \
+              -device ide-cd,drive=cd0,bus=ide.1,bootindex=0 \
+              -drive if=none,id=d0,file=target.img,format=raw -device ide-hd,drive=d0,bus=ide.0; then
+            set_serial_entry target.img
+            for fw in bios uefi; do
+              run_vm "installed-$fw" "$EXPECT" 0 $(fw_args "$fw") \
+                -drive if=none,id=d0,file=target.img,format=raw,snapshot=on \
+                -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
+            done
+          else
+            record_skip installed-bios "the installation failed"
+            record_skip installed-uefi "the installation failed"
+          fi
+          exit 0
+
+      - name: Tests - installer, alongside a (fake) Windows in UEFI mode
+        if: ${{ !cancelled() && steps.iso.outcome == 'success' }}
+        run: |
+          set +e
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+          make_fake_windows_disk target-win.img
+          new_uefi_vars vars-alongside.fd
+          if EXPECT_RAW=1 LIMIT="$INSTALL_LIMIT" run_vm "install-alongside-uefi" "KYANITE-INSTALL-DONE" 1 $(pflash_args vars-alongside.fd) \
+              -drive if=none,id=cd0,file=test-install-alongside.iso,media=cdrom,readonly=on \
+              -device ide-cd,drive=cd0,bus=ide.1,bootindex=0 \
+              -drive if=none,id=d0,file=target-win.img,format=raw -device ide-hd,drive=d0,bus=ide.0; then
+            verify_alongside target-win.img
+            set_serial_entry target-win.img 3 boot/grub/grubenv
+            # 1) boot through the fallback path (fresh firmware variables)
+            run_vm "installed-alongside-uefi" "$EXPECT" 0 $(fw_args uefi) \
+              -drive if=none,id=d0,file=target-win.img,format=raw,snapshot=on \
+              -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
+            # 2) delete the fallback path: only the boot entry that efibootmgr stored in the firmware variables can boot it now
+            remove_fallback_boot target-win.img 1
+            run_vm "nvram-alongside-uefi" "$EXPECT" 0 $(pflash_args vars-alongside.fd) \
+              -drive if=none,id=d0,file=target-win.img,format=raw,snapshot=on \
+              -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
+          else
+            record_skip alongside-verify "the alongside installation failed"
+            record_skip installed-alongside-uefi "the alongside installation failed"
+            record_skip nvram-alongside-uefi "the alongside installation failed"
+          fi
+          exit 0
+
+      - name: Tests - installer, alongside a (fake) BIOS/MBR Windows
+        if: ${{ !cancelled() && steps.iso.outcome == 'success' }}
+        run: |
+          set +e
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+          make_fake_windows_mbr_disk target-winbios.img
+          if EXPECT_RAW=1 LIMIT="$INSTALL_LIMIT" run_vm "install-alongside-bios" "KYANITE-INSTALL-DONE" 1 \
+              -drive if=none,id=cd0,file=test-install-alongside.iso,media=cdrom,readonly=on \
+              -device ide-cd,drive=cd0,bus=ide.1,bootindex=0 \
+              -drive if=none,id=d0,file=target-winbios.img,format=raw -device ide-hd,drive=d0,bus=ide.0; then
+            verify_alongside_bios target-winbios.img
+            set_serial_entry target-winbios.img 3 boot/grub/grubenv
+            run_vm "installed-alongside-bios" "$EXPECT" 0 \
+              -drive if=none,id=d0,file=target-winbios.img,format=raw,snapshot=on \
+              -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
+          else
+            record_skip alongside-bios-verify "the BIOS alongside installation failed"
+            record_skip installed-alongside-bios "the BIOS alongside installation failed"
+          fi
+          exit 0
+
+      - name: Tests - installer, manual mode (UEFI with an existing ESP, and BIOS/MBR)
+        if: ${{ !cancelled() && steps.iso.outcome == 'success' }}
+        run: |
+          set +e
+          set -uo pipefail
+          source image/lib-test.sh
+          enable_kvm
+
+          # UEFI: the root partition and the (existing) EFI System Partition are chosen explicitly
+          make_manual_uefi_disk target-manual-uefi.img
+          new_uefi_vars vars-manual.fd
+          if EXPECT_RAW=1 LIMIT="$INSTALL_LIMIT" run_vm "install-manual-uefi" "KYANITE-INSTALL-DONE" 1 $(pflash_args vars-manual.fd) \
+              -drive if=none,id=cd0,file=test-manual-uefi.iso,media=cdrom,readonly=on \
+              -device ide-cd,drive=cd0,bus=ide.1,bootindex=0 \
+              -drive if=none,id=d0,file=target-manual-uefi.img,format=raw -device ide-hd,drive=d0,bus=ide.0; then
+            verify_manual_uefi target-manual-uefi.img
+            set_serial_entry target-manual-uefi.img 2 boot/grub/grubenv
+            run_vm "installed-manual-uefi" "$EXPECT" 0 $(fw_args uefi) \
+              -drive if=none,id=d0,file=target-manual-uefi.img,format=raw,snapshot=on \
+              -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
+            remove_fallback_boot target-manual-uefi.img 1
+            run_vm "nvram-manual-uefi" "$EXPECT" 0 $(pflash_args vars-manual.fd) \
+              -drive if=none,id=d0,file=target-manual-uefi.img,format=raw,snapshot=on \
+              -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
+          else
+            record_skip manual-uefi-verify "the manual UEFI installation failed"
+            record_skip installed-manual-uefi "the manual UEFI installation failed"
+            record_skip nvram-manual-uefi "the manual UEFI installation failed"
+          fi
+
+          # BIOS + MBR: GRUB goes to the MBR of the disk that holds the chosen root partition
+          make_manual_bios_disk target-manual-bios.img
+          if EXPECT_RAW=1 LIMIT="$INSTALL_LIMIT" run_vm "install-manual-bios" "KYANITE-INSTALL-DONE" 1 \
+              -drive if=none,id=cd0,file=test-manual-bios.iso,media=cdrom,readonly=on \
+              -device ide-cd,drive=cd0,bus=ide.1,bootindex=0 \
+              -drive if=none,id=d0,file=target-manual-bios.img,format=raw -device ide-hd,drive=d0,bus=ide.0; then
+            verify_manual_bios target-manual-bios.img
+            set_serial_entry target-manual-bios.img 1 boot/grub/grubenv
+            run_vm "installed-manual-bios" "$EXPECT" 0 \
+              -drive if=none,id=d0,file=target-manual-bios.img,format=raw,snapshot=on \
+              -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
+          else
+            record_skip manual-bios-verify "the manual BIOS installation failed"
+            record_skip installed-manual-bios "the manual BIOS installation failed"
+          fi
+          exit 0
+
+      - name: Build info (versions and sizes)
+        if: always()
+        run: |
+          mkdir -p shots
+          {
+            echo "variant: $VARIANT   kernel flavor: $FLAVOR"
+            echo "rootfs release: $(cat release-tag.txt 2>/dev/null || echo unknown)"
+            if ls rootfs/*.tar.xz >/dev/null 2>&1; then
+              echo "rootfs tar.xz: $(stat -c %s rootfs/*.tar.xz) bytes, sha256 $(sha256sum rootfs/*.tar.xz | cut -c1-16)..."
+            fi
+            echo "kernel: $(cat kernel-out/kver 2>/dev/null || echo unknown)"
+            echo
+            echo "file sizes (bytes):"
+            ls -l "$NAME".img "$NAME".vdi "$NAME".vmdk "$NAME-live.iso" isodir/kyanite/*.squashfs \
+              kernel-out/vmlinuz kernel-out/initramfs kernel-out/initramfs-live 2>/dev/null \
+              | awk '{printf "  %12d  %s\n", $5, $9}'
+            echo "  rootfs tree: $(sudo du -sm stage/root 2>/dev/null | cut -f1) MB | installer layer: $(sudo du -sm stage/installer 2>/dev/null | cut -f1) MB | firmware: $(du -sm kernel-out/firmware 2>/dev/null | cut -f1) MB"
+            echo
+            echo "Alpine packages (kernel container):"
+            sed 's/^/  /' kernel-out/versions.txt 2>/dev/null
+            echo
+            echo "Alpine packages (installer layer):"
+            sudo awk '/^P:/{p=substr($0,3)} /^V:/{print "  " p "-" substr($0,3)}' stage/installer/lib/apk/db/installed 2>/dev/null | sort
+          } > shots/buildinfo.txt
+          cat shots/buildinfo.txt
+
+      - name: Report with screenshots (job summary)
+        if: always()
+        run: bash image/report.sh
+
+      - name: Upload images (vm)
+        if: ${{ always() && matrix.variant == 'vm' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyanite-x86_64-images
+          path: |
+            kyanite-x86_64.img
+            kyanite-x86_64.vdi
+            kyanite-x86_64.vmdk
+            kyanite-x86_64-live.iso
+            README.txt
+          if-no-files-found: warn
+
+      - name: Upload images (hardware)
+        if: ${{ always() && matrix.variant == 'hardware' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyanite-x86_64-hardware
+          path: |
+            kyanite-x86_64-hw.img
+            kyanite-x86_64-hw-live.iso
+            README.txt
+          if-no-files-found: warn
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyanite-ci-shots-${{ matrix.variant }}
+          path: shots
+          if-no-files-found: warn
+
+      - name: Verdict
+        run: |
+          if [ ! -s shots/results.tsv ]; then echo "::error::no test was run"; exit 1; fi
+          if awk -F'\t' '$2=="fail"{f=1} END{exit !f}' shots/results.tsv; then
+            echo "::error::some boot tests failed (see the job summary)"; exit 1
+          fi
+
+      - name: Publish release assets (optional)
+        if: inputs.release_tag != ''
+        run: |
+          set -euo pipefail
+          # One asset per file. ISOs, .vdi and .vmdk go up as they are; the raw disk images are zipped
+          # (they are mostly empty space, so the zip is a fraction of their size).
+          if [ "$VARIANT" = hardware ]; then
+            zip -9 -q kyanite-x86_64-hw.img.zip kyanite-x86_64-hw.img
+            ASSETS="kyanite-x86_64-hw-live.iso kyanite-x86_64-hw.img.zip"
+          else
+            zip -9 -q kyanite-x86_64.img.zip kyanite-x86_64.img
+            ASSETS="kyanite-x86_64-live.iso kyanite-x86_64.vdi kyanite-x86_64.vmdk kyanite-x86_64.img.zip"
+          fi
+          gh release upload "$RELEASE_TAG" $ASSETS --repo "$REPO" --clobber
+          echo "Assets now in release $RELEASE_TAG:"
+          gh release view "$RELEASE_TAG" --repo "$REPO" --json assets -q '.assets[] | "  \(.name)  \(.size) bytes"'

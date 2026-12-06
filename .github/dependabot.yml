@@ -1,0 +1,15 @@
+# Dependabot keeps the pinned GitHub Actions up to date: it opens ONE pull request per week with the new commit
+# SHA of each action that has a newer release (the "# vX" comment is updated too). Review it like any other change.
+# The actions are pinned by dev/pin-actions.py (a tag could be moved by the owner of the action; a commit cannot).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

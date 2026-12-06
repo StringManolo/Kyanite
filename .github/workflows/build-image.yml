@@ -49,7 +49,7 @@ jobs:
       EXPECT: ${{ inputs.expect }}
       RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install tools
         run: |
@@ -421,9 +421,10 @@ jobs:
           # No real radio is needed: the kernel module mac80211_hwsim creates two virtual ones. wlan1 becomes an access
           # point (wpa_supplicant in AP mode + busybox udhcpd) and the Kyanite tools connect wlan0 to it, get an
           # address and a route, and reconnect by themselves after a stop (what happens at boot).
-          # VM_SOFT=1: a failure is shown as a warning and does not fail the run. It is meant to become a hard
-          # check once it has passed on the real runners. A SKIP (no mac80211_hwsim, no AP mode) is also a warning.
-          VM_SOFT=1 LIMIT=300 run_vm "wifitest-hwsim" 'KYANITE-WIFITEST: result (OK|SKIP)' 0 \
+          # This is a hard check: if the Wi-Fi does not work, the run fails. A SKIP (the kernel has no mac80211_hwsim,
+          # or this wpa_supplicant has no AP mode) is only a warning: it says the test cannot be done here, not that the
+          # Wi-Fi is broken.
+          LIMIT=300 run_vm "wifitest-hwsim" 'KYANITE-WIFITEST: result (OK|SKIP)' 0 \
             -drive if=none,id=d0,file=test-wifitest.img,format=raw,snapshot=on \
             -device ide-hd,drive=d0,bus=ide.0,bootindex=0 || true
           SERIAL="$SHOTS_ROOT/wifitest-hwsim/serial.log"
@@ -611,7 +612,7 @@ jobs:
 
       - name: Upload images (vm)
         if: ${{ always() && matrix.variant == 'vm' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kyanite-x86_64-images
           path: |
@@ -624,7 +625,7 @@ jobs:
 
       - name: Upload images (hardware)
         if: ${{ always() && matrix.variant == 'hardware' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kyanite-x86_64-hardware
           path: |
@@ -635,7 +636,7 @@ jobs:
 
       - name: Upload screenshots and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kyanite-ci-shots-${{ matrix.variant }}
           path: shots
