@@ -30,7 +30,7 @@ mod safe_fs;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-const VERSION: &str = "0.3.1";
+const VERSION: &str = "0.3.2";
 const DEFAULT_MIRROR: &str = "https://deb.debian.org/debian";
 const DEFAULT_SUITE: &str = "stable";
 const COMPONENT: &str = "main";
@@ -42,6 +42,39 @@ const MAX_SMALL: u64 = 64 * 1024;
 /// Limites anti "bombas" (descompresion / respuestas infinitas).
 const MAX_ENTRY_SIZE: u64 = 256 * 1024 * 1024;
 const MAX_TOTAL_SIZE: u64 = 1024 * 1024 * 1024;
+
+/// Carpetas reservadas al rootfs de Kyanite. Ningun .deb puede escribir aqui.
+const RESERVED_HOOK_DIRS: [&str; 2] = ["usr/share/kpkg/hooks", "etc/kpkg/hooks.d"];
+
+fn is_reserved_hook_path(rel: &str) -> bool {
+    RESERVED_HOOK_DIRS
+        .iter()
+        .any(|d| rel == *d || rel.starts_with(&format!("{}/", d)))
+}
+
+/// Resuelve el destino de un enlace a ruta relativa al rootfs, normalizando "..".
+/// Symlink: relativo a la carpeta del enlace (o absoluto desde la raiz).
+/// Hardlink: en tar, el linkname es relativo a la raiz del archivo.
+fn resolve_link_target(link_rel: &Path, target: &str, is_hardlink: bool) -> Option<String> {
+    let base = if is_hardlink || target.starts_with('/') {
+        Path::new("")
+    } else {
+        link_rel.parent().unwrap_or(Path::new(""))
+    };
+    let mut parts: Vec<String> = Vec::new();
+    for c in base.join(target).components() {
+        match c {
+            Component::Normal(n) => parts.push(n.to_string_lossy().into_owned()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                parts.pop()?;
+            }
+            Component::RootDir => parts.clear(),
+            Component::Prefix(_) => return None,
+        }
+    }
+    Some(parts.join("/"))
+}
 const MAX_RELEASE: u64 = 4 * 1024 * 1024;
 const MAX_INDEX_XZ: u64 = 128 * 1024 * 1024;
 const MAX_INDEX_TEXT: u64 = 512 * 1024 * 1024;
@@ -1748,6 +1781,14 @@ fn extract_entries<R: Read>(
         let rel_str = rel.to_str().ok_or("path is not valid UTF-8")?.to_string();
         let dest = root.join(&rel);
 
+        if is_reserved_hook_path(&rel_str) {
+            return Err(format!(
+                "package {} tries to write reserved hook path: /{}",
+                pkg.name, rel_str
+            )
+            .into());
+        }
+
         match etype {
             EntryType::XGlobalHeader => continue,
             EntryType::Regular | EntryType::Directory | EntryType::Symlink | EntryType::Link => {}
@@ -1760,6 +1801,23 @@ fn extract_entries<R: Read>(
             }
             other => {
                 return Err(format!("unsupported tar entry type {:?}: /{}", other, rel_str).into());
+            }
+        }
+
+        // 0. enlaces que apunten a carpetas reservadas
+        if matches!(etype, EntryType::Symlink | EntryType::Link) {
+            let is_hard = etype == EntryType::Link;
+            if let Some(target) = entry.link_name()? {
+                let t = target.to_string_lossy().into_owned();
+                let resolved = resolve_link_target(Path::new(&rel_str), &t, is_hard)
+                    .ok_or_else(|| format!("invalid link target for /{}", rel_str))?;
+                if is_reserved_hook_path(&resolved) {
+                    return Err(format!(
+                        "package {} links /{} into reserved hook path /{}",
+                        pkg.name, rel_str, resolved
+                    )
+                    .into());
+                }
             }
         }
 
@@ -1802,6 +1860,36 @@ fn extract_entries<R: Read>(
         if let Some(parent) = dest.parent() {
             fs::create_dir_all(parent)?;
             ensure_inside(root, parent)?;
+
+            if let Ok(real_parent) = parent.canonicalize() {
+                let root_real = root.canonicalize()?;
+                if let Ok(rel_real) = real_parent.strip_prefix(&root_real) {
+                    if is_reserved_hook_path(&rel_real.to_string_lossy()) {
+                        return Err(format!(
+                            "package {} writes under reserved hook directory via link",
+                            pkg.name
+                        )
+                        .into());
+                    }
+                }
+            }
+        }
+
+        if let Ok(m) = fs::symlink_metadata(&dest) {
+            if m.file_type().is_symlink() {
+                if let Ok(real) = dest.canonicalize() {
+                    let root_real = root.canonicalize()?;
+                    if let Ok(rel_real) = real.strip_prefix(&root_real) {
+                        if is_reserved_hook_path(&rel_real.to_string_lossy()) {
+                            return Err(format!(
+                                "package {} would write through existing link into reserved hook path",
+                                pkg.name
+                            )
+                            .into());
+                        }
+                    }
+                }
+            }
         }
 
         // 4. escribir segun el tipo
