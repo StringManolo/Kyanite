@@ -26,6 +26,8 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use rsa::traits::PublicKeyParts;
 use rsa::{BoxedUint, Pkcs1v15Sign, PublicKey as RsaPublicKey};
 
+mod safe_fs;
+
 type Res<T> = Result<T, Box<dyn Error>>;
 
 const VERSION: &str = "0.3.0";
@@ -1902,7 +1904,7 @@ fn db_path_ok(path: &str) -> bool {
 }
 
 /// Quita ficheros de una version anterior que la nueva ya no trae (solo si no fueron modificados).
-fn remove_stale(ctx: &Ctx, old: &[FileRec], new_paths: &HashSet<String>) {
+/*fn remove_stale(ctx: &Ctx, old: &[FileRec], new_paths: &HashSet<String>) {
     for f in old {
         if f.kind == 'd' || new_paths.contains(&f.path) || !db_path_ok(&f.path) {
             continue;
@@ -1920,7 +1922,33 @@ fn remove_stale(ctx: &Ctx, old: &[FileRec], new_paths: &HashSet<String>) {
             let _ = fs::remove_file(&p);
         }
     }
+}*/
+
+// The same, but prevent following symlinks
+fn remove_stale(ctx: &Ctx, old: &[FileRec], new_paths: &HashSet<String>) {
+    for f in old {
+        if f.kind == 'd' || new_paths.contains(&f.path) || !db_path_ok(&f.path) {
+            continue;
+        }
+
+        let path = Path::new(&f.path);
+
+        if f.kind == 'f' {
+            match safe_fs::sha256_file(&ctx.root, path) {
+                Some(cur) if cur == f.extra => {
+                    let _ = safe_fs::remove_file(&ctx.root, path);
+                }
+                Some(_) => {
+                    println!("[!] keeping modified /{}", f.path);
+                }
+                None => {}
+            }
+        } else {
+            let _ = safe_fs::remove_file(&ctx.root, path);
+        }
+    }
 }
+
 
 fn fetch_deb(ctx: &Ctx, p: &Pkg) -> Res<PathBuf> {
     let base = p.filename.rsplit('/').next().unwrap_or("package.deb").to_string();
@@ -2025,6 +2053,7 @@ fn install_one(ctx: &Ctx, p: &Pkg, owners: &mut HashMap<String, String>, db: &Db
     Ok(())
 }
 
+/*
 fn remove_pkg(ctx: &Ctx, name: &str, purge: bool) -> Res<()> {
     let hook = load_hook(ctx, name);
     run_hook_stage(ctx, name, "pre-remove", &hook.pre_remove)?;
@@ -2061,6 +2090,66 @@ fn remove_pkg(ctx: &Ctx, name: &str, purge: bool) -> Res<()> {
     }
     Ok(())
 }
+*/
+
+// Same but prevent following symlinks
+fn remove_pkg(ctx: &Ctx, name: &str, purge: bool) -> Res<()> {
+    let hook = load_hook(ctx, name);
+    run_hook_stage(ctx, name, "pre-remove", &hook.pre_remove)?;
+
+    let files = load_files(ctx, name);
+
+    for f in &files {
+        if f.kind == 'd' || !db_path_ok(&f.path) {
+            continue;
+        }
+
+        let path = Path::new(&f.path);
+
+        if f.kind == 'f' {
+            match safe_fs::sha256_file(&ctx.root, path) {
+                Some(cur) if cur == f.extra || purge => {
+                    let _ = safe_fs::remove_file(&ctx.root, path);
+                }
+                Some(_) => {
+                    println!("[!] keeping modified /{}", f.path);
+                }
+                None => {}
+            }
+        } else {
+            let _ = safe_fs::remove_file(&ctx.root, path);
+        }
+    }
+
+    let mut dirs: Vec<&FileRec> =
+        files.iter().filter(|f| f.kind == 'd').collect();
+
+    dirs.sort_by(|a, b| b.path.len().cmp(&a.path.len()));
+
+    for d in dirs {
+        if db_path_ok(&d.path)
+            && Path::new(&d.path).components().count() > 2
+        {
+            let _ = safe_fs::remove_dir(
+                &ctx.root,
+                Path::new(&d.path),
+            );
+        }
+    }
+
+    fs::remove_dir_all(ctx.pkgs_dir().join(name))?;
+
+    forget_manual(ctx, name);
+
+    if let Err(e) =
+        run_hook_stage(ctx, name, "post-remove", &hook.post_remove)
+    {
+        println!("[!] {}", e);
+    }
+
+    Ok(())
+}
+
 
 // ============================================================
 // COMANDOS

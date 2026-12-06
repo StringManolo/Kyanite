@@ -14,6 +14,7 @@ ed25519-dalek = { version = "3", default-features = false }
 sha2 = { version = "0.11", features = ["oid"] }
 rsa = { version = "0.10", default-features = false, features = ["std", "pkcs1v15"] }
 sha1 = "0.11"
+rustix = { version = "1.1.6", features = ["fs"] }
 
 # Optimizaciones de tamaño y rendimiento para binarios estáticos (musl)
 [profile.release]

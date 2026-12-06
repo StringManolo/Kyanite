@@ -431,6 +431,7 @@ dependencies = [
  "flate2",
  "hex",
  "rsa",
+ "rustix",
  "sha1",
  "sha2",
  "tar",
