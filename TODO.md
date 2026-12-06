@@ -34,6 +34,7 @@ echoke -flusho -extproc
 - Check for new features
 - Add user, roles, etc for PC images (by default is root user)
 - Avoid supply chain attacks to access repo secrets on all 3 repos
+- Add a first party scan tool for the code and other issues
 
 ### Quality Of Life
 - Add better logs to init (translate to english too)
@@ -64,6 +65,7 @@ echoke -flusho -extproc
 - ~~Full KyaniteAndroid translation to the 4 supported languages)~~ 
 - Basic GUI for PC users of the Hardware image
 - Check to compress libqemu.so if its not already (its 30MB)
+- Add test results to docu
 
 
 ### Dev QOL
