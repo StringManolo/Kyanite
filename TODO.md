@@ -35,6 +35,7 @@ echoke -flusho -extproc
 - Add user, roles, etc for PC images (by default is root user)
 - Avoid supply chain attacks to access repo secrets on all 3 repos
 - Add a first party scan tool for the code and other issues
+- Add some cron like job to autopdate/upgrade
 
 ### Quality Of Life
 - Add better logs to init (translate to english too)

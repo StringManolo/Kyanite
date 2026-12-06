@@ -3833,18 +3833,13 @@ fn base_apply(ctx: &Ctx, stage: &Path) -> Res<()> {
         }
     }
     for rec in &removals {
-        let p = ctx.root.join(&rec.path);
-        if let Some(parent) = p.parent() {
-            if ensure_inside(&ctx.root, parent).is_err() {
-                continue;
-            }
-        }
-        let _ = fs::remove_file(&p);
+        let _ = safe_fs::remove_file(&ctx.root, Path::new(&rec.path));
     }
     old_dirs.sort_by(|a, b| b.path.len().cmp(&a.path.len()));
     for d in &old_dirs {
         if Path::new(&d.path).components().count() > 2 {
-            let _ = fs::remove_dir(ctx.root.join(&d.path)); // solo si queda vacio
+            // solo si queda vacio; sin seguir enlaces intermedios
+            let _ = safe_fs::remove_dir(&ctx.root, Path::new(&d.path));
         }
     }
 
