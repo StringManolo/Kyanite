@@ -49,16 +49,32 @@ PROMPT_DIRTRIM=3
 # Sets _kx_br to the current git branch (or short hash); empty outside a repo.
 _kx_branch() {
   local d=$PWD head
+
   _kx_br=
+
   while [ -n "$d" ]; do
     if [ -d "$d/.git" ]; then
       read -r head < "$d/.git/HEAD" 2>/dev/null || return 0
+
       case "$head" in
-        'ref: refs/heads/'*) _kx_br=${head#ref: refs/heads/} ;;
-        *)                   _kx_br=${head:0:7} ;;
+        'ref: refs/heads/'*)
+          _kx_br=${head#ref: refs/heads/}
+          ;;
+        *)
+          _kx_br=${head:0:7}
+          ;;
       esac
+
+      # Only display a restricted set of safe characters.
+      case "$_kx_br" in
+        *[!a-zA-Z0-9._/-]*)
+          _kx_br=
+          ;;
+      esac
+
       return 0
     fi
+
     d=${d%/*}
   done
 }

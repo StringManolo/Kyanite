@@ -2,6 +2,9 @@
 
 ## kpkg
 
+## [0.4.0] - 2026-12-07
+- Prevented command injection through malicious Git branch names in the interactive Brush prompt.
+
 ### [0.3.3] - 2026-12-06
 - Extend security coverture of CWE-59 for corner cases
 
