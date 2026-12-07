@@ -10,6 +10,12 @@
 
 ## kpkg
 
+### [0.5.0] - 2026-12-07
+- Fixed CWE-61: package database files were written through a predictable `<path>.tmp` name, which followed existing symbolic links and could overwrite files outside the database. Temporary files now use unique names and are created with exclusive creation, and never follow links.
+- Reserved `var/lib/kpkg` for the package database: no package archive can write to it, directly or through a link.
+- Fixed a regression from 0.3.2 where `kpkg upgrade` failed when the base system archive contained `usr/share/kpkg/hooks` files. The base system update is now exempt from the package path restrictions. Package archives are still restricted.
+- Added regression tests for symbolic-link handling in `write_atomic` and for the package and base path rules.
+
 ### [0.3.3] - 2026-12-06
 - Extend security coverture of CWE-59 for corner cases
 
