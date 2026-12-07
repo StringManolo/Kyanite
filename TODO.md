@@ -17,13 +17,14 @@ opost -olcuc -ocrnl onlcr -onocr -onlret -ofdel nl0 cr0 tab0 bs0 vt0 ff0
 isig icanon iexten echo echoe echok -echonl -noflsh -tostop -echoprt echoctl
 echoke -flusho -extproc
 ```
-> Also could be a grub screen resolution problem. Error happened once in a Red Mi Note 14 in Proot (I believe), so there is a hidden issue here worth to investigate.
+> Also could be a grub screen resolution problem. Error happened once in a Red Mi Note 14 in Proot (I believe), so there is a hidden issue here worth to investigate. Update: Happened again in Huawei P40, opening a file with Kvi fixed it. 
 
 - Upgrade don't apply cleanly to init component (add option to 'force' to don't generate '-new' files for core components when specified on the update patch -should not be needed at all, since users don't need to edit this components)
 - ~~Test if base apk updates work for arm32 (or it downloads the arm64 rootfs)~~
-- Sometimes the terminal insters a line break randomly when pressing a key. (This is a problem either with brush, or with the init system. Should find how to reproduce the bug and swap brush for bash to check where the problem is at) UPDATE: Need to reproduce in Redmi Note 14.
+- Sometimes the terminal insters a line break randomly when pressing a key. (This is a problem either with brush, or with the init system. Should find how to reproduce the bug and swap brush for bash to check where the problem is at) UPDATE: Need to reproduce in Redmi Note 14. UPDATE2: Also replicable on Huawei using set -e or bash sehbang, or similar. I didn't full locate the problem yet cuz its not first priority bug atm.
 - ~~kpkg error when manually cancelling a software install: /var/lib/kpkg/lock~~
 - Full kernel in user space (middleground between proot and qemu)
+- Full system running in browser (currently investigating) so users watching the repo can test/use the system without installing
 
 ### Security
 - Improve all files 1 by 1.
