@@ -30,7 +30,7 @@ mod safe_fs;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-const VERSION: &str = "0.3.2";
+const VERSION: &str = "0.3.3";
 const DEFAULT_MIRROR: &str = "https://deb.debian.org/debian";
 const DEFAULT_SUITE: &str = "stable";
 const COMPONENT: &str = "main";
@@ -3833,18 +3833,13 @@ fn base_apply(ctx: &Ctx, stage: &Path) -> Res<()> {
         }
     }
     for rec in &removals {
-        let p = ctx.root.join(&rec.path);
-        if let Some(parent) = p.parent() {
-            if ensure_inside(&ctx.root, parent).is_err() {
-                continue;
-            }
-        }
-        let _ = fs::remove_file(&p);
+        let _ = safe_fs::remove_file(&ctx.root, Path::new(&rec.path));
     }
     old_dirs.sort_by(|a, b| b.path.len().cmp(&a.path.len()));
     for d in &old_dirs {
         if Path::new(&d.path).components().count() > 2 {
-            let _ = fs::remove_dir(ctx.root.join(&d.path)); // solo si queda vacio
+            // solo si queda vacio; sin seguir enlaces intermedios
+            let _ = safe_fs::remove_dir(&ctx.root, Path::new(&d.path));
         }
     }
 

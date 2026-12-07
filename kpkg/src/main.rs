@@ -52,6 +52,17 @@ fn is_reserved_hook_path(rel: &str) -> bool {
         .any(|d| rel == *d || rel.starts_with(&format!("{}/", d)))
 }
 
+/// Base de datos interna de kpkg. Ningun paquete puede escribir aqui.
+fn is_pkg_db_path(rel: &str) -> bool {
+    rel == "var/lib/kpkg" || rel.starts_with("var/lib/kpkg/")
+}
+
+/// Reglas de rutas reservadas para un paquete .deb. La actualizacion de base
+/// (Pkg sin nombre) viene firmada y puede traer hooks y ficheros de var/lib/kpkg.
+fn reserved_for_pkg(pkg: &Pkg, rel: &str) -> bool {
+    !pkg.name.is_empty() && (is_reserved_hook_path(rel) || is_pkg_db_path(rel))
+}
+
 /// Resuelve el destino de un enlace a ruta relativa al rootfs, normalizando "..".
 /// Symlink: relativo a la carpeta del enlace (o absoluto desde la raiz).
 /// Hardlink: en tar, el linkname es relativo a la raiz del archivo.
@@ -182,16 +193,44 @@ fn write_atomic(path: &Path, data: &[u8]) -> Res<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let mut tmp_os = path.as_os_str().to_owned();
-    tmp_os.push(".tmp");
-    let tmp = PathBuf::from(tmp_os);
-    {
-        let mut f = fs::File::create(&tmp)?;
-        f.write_all(data)?;
-        f.sync_all()?;
+    let mut last_err: Option<io::Error> = None;
+    for attempt in 0..16u32 {
+        // Nombre impredecible + create_new (O_CREAT|O_EXCL): nunca sigue un enlace existente.
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let mut tmp_os = path.as_os_str().to_owned();
+        tmp_os.push(format!(".tmp.{}.{}.{}", std::process::id(), nonce, attempt));
+        let tmp = PathBuf::from(tmp_os);
+
+        let mut f = match fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
+            Ok(f) => f,
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                last_err = Some(e);
+                continue;
+            }
+            Err(e) => return Err(e.into()),
+        };
+
+        let written = f.write_all(data).and_then(|_| f.sync_all());
+        drop(f);
+        if let Err(e) = written {
+            let _ = fs::remove_file(&tmp);
+            return Err(e.into());
+        }
+
+        // rename reemplaza la entrada del destino sin seguirla.
+        if let Err(e) = fs::rename(&tmp, path) {
+            let _ = fs::remove_file(&tmp);
+            return Err(e.into());
+        }
+        return Ok(());
     }
-    fs::rename(&tmp, path)?;
-    Ok(())
+    Err(match last_err {
+        Some(e) => e.into(),
+        None => "could not create temporary file".into(),
+    })
 }
 
 fn valid_pkg_name(s: &str) -> bool {
@@ -1781,7 +1820,7 @@ fn extract_entries<R: Read>(
         let rel_str = rel.to_str().ok_or("path is not valid UTF-8")?.to_string();
         let dest = root.join(&rel);
 
-        if is_reserved_hook_path(&rel_str) {
+        if reserved_for_pkg(pkg, &rel_str) {
             return Err(format!(
                 "package {} tries to write reserved hook path: /{}",
                 pkg.name, rel_str
@@ -1811,7 +1850,7 @@ fn extract_entries<R: Read>(
                 let t = target.to_string_lossy().into_owned();
                 let resolved = resolve_link_target(Path::new(&rel_str), &t, is_hard)
                     .ok_or_else(|| format!("invalid link target for /{}", rel_str))?;
-                if is_reserved_hook_path(&resolved) {
+                if reserved_for_pkg(pkg, &resolved) {
                     return Err(format!(
                         "package {} links /{} into reserved hook path /{}",
                         pkg.name, rel_str, resolved
@@ -1864,7 +1903,7 @@ fn extract_entries<R: Read>(
             if let Ok(real_parent) = parent.canonicalize() {
                 let root_real = root.canonicalize()?;
                 if let Ok(rel_real) = real_parent.strip_prefix(&root_real) {
-                    if is_reserved_hook_path(&rel_real.to_string_lossy()) {
+                    if reserved_for_pkg(pkg, &rel_real.to_string_lossy()) {
                         return Err(format!(
                             "package {} writes under reserved hook directory via link",
                             pkg.name
@@ -1880,7 +1919,7 @@ fn extract_entries<R: Read>(
                 if let Ok(real) = dest.canonicalize() {
                     let root_real = root.canonicalize()?;
                     if let Ok(rel_real) = real.strip_prefix(&root_real) {
-                        if is_reserved_hook_path(&rel_real.to_string_lossy()) {
+                        if reserved_for_pkg(pkg, &rel_real.to_string_lossy()) {
                             return Err(format!(
                                 "package {} would write through existing link into reserved hook path",
                                 pkg.name
@@ -4125,6 +4164,33 @@ fn run() -> Res<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn write_atomic_does_not_follow_symlinks() {
+        let base = std::env::temp_dir().join(format!("kpkg-wa-{}", std::process::id()));
+        let dir = base.join("db");
+        let outside = base.join("outside.txt");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&outside, b"untouched").unwrap();
+        // Enlace en el nombre temporal que usaba la version anterior.
+        std::os::unix::fs::symlink(&outside, dir.join("files.tmp")).unwrap();
+
+        write_atomic(&dir.join("files"), b"new").unwrap();
+
+        assert_eq!(fs::read(&outside).unwrap(), b"untouched");
+        assert_eq!(fs::read(dir.join("files")).unwrap(), b"new");
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn base_rootfs_may_ship_reserved_paths_but_packages_may_not() {
+        assert!(!reserved_for_pkg(&Pkg::default(), "usr/share/kpkg/hooks/curl.hook"));
+        assert!(!reserved_for_pkg(&Pkg::default(), "var/lib/kpkg/x"));
+        let evil = Pkg { name: "evil".into(), ..Pkg::default() };
+        assert!(reserved_for_pkg(&evil, "usr/share/kpkg/hooks/x.hook"));
+        assert!(reserved_for_pkg(&evil, "var/lib/kpkg/pkgs/x/files.tmp"));
+        assert!(!reserved_for_pkg(&evil, "usr/bin/hello"));
+    }
+
     use super::*;
 
     #[test]
