@@ -30,7 +30,7 @@ mod safe_fs;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-const VERSION: &str = "0.3.3";
+const VERSION: &str = "0.5.1";
 const DEFAULT_MIRROR: &str = "https://deb.debian.org/debian";
 const DEFAULT_SUITE: &str = "stable";
 const COMPONENT: &str = "main";
@@ -1767,6 +1767,12 @@ fn ensure_inside(root: &Path, p: &Path) -> Res<()> {
     }
 }
 
+/// El destino de un enlace se guarda en la base de datos por linea y con tabuladores:
+/// no puede llevar caracteres de control.
+fn symlink_target_printable(link: &Path) -> bool {
+    !link.to_string_lossy().chars().any(|c| c.is_control())
+}
+
 /// Un symlink puede ser absoluto (se resuelve dentro del rootfs) o relativo sin subir por encima de la raiz.
 fn symlink_target_ok(parent_depth: usize, target: &Path) -> bool {
     let mut depth = parent_depth as i64;
@@ -1974,6 +1980,13 @@ fn extract_entries<R: Read>(
             }
             EntryType::Symlink => {
                 let link = entry.link_name()?.ok_or("symlink without target")?.into_owned();
+                if !symlink_target_printable(&link) {
+                    return Err(format!(
+                        "package {} has a symlink /{} with a control character in its target",
+                        pkg.name, rel_str
+                    )
+                    .into());
+                }
                 let depth = rel.components().count().saturating_sub(1);
                 if !symlink_target_ok(depth, &link) {
                     return Err(format!(
@@ -4164,6 +4177,13 @@ fn run() -> Res<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn symlink_target_with_control_characters_is_rejected() {
+        assert!(symlink_target_printable(Path::new("usr/bin/vi")));
+        assert!(!symlink_target_printable(Path::new("a\tb")));
+        assert!(!symlink_target_printable(Path::new("a\nb")));
+    }
+
     #[test]
     fn write_atomic_does_not_follow_symlinks() {
         let base = std::env::temp_dir().join(format!("kpkg-wa-{}", std::process::id()));

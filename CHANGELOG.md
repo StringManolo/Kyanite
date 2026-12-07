@@ -10,6 +10,9 @@
 
 ## kpkg
 
+### [0.5.1] - 2026-12-07
+- Fixed CWE-93: symbolic link targets from package archives could contain tab or newline characters, which were written unescaped into the package database. A forged line could make a later removal delete files the package never installed. Symlink targets with control characters are now rejected during extraction.
+
 ### [0.5.0] - 2026-12-07
 - Fixed CWE-61: package database files were written through a predictable `<path>.tmp` name, which followed existing symbolic links and could overwrite files outside the database. Temporary files now use unique names and are created with exclusive creation, and never follow links.
 - Reserved `var/lib/kpkg` for the package database: no package archive can write to it, directly or through a link.
