@@ -30,7 +30,7 @@ mod safe_fs;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-const VERSION: &str = "0.3.3";
+const VERSION: &str = "0.5.2";
 const DEFAULT_MIRROR: &str = "https://deb.debian.org/debian";
 const DEFAULT_SUITE: &str = "stable";
 const COMPONENT: &str = "main";
@@ -1767,6 +1767,12 @@ fn ensure_inside(root: &Path, p: &Path) -> Res<()> {
     }
 }
 
+/// El destino de un enlace se guarda en la base de datos por linea y con tabuladores:
+/// no puede llevar caracteres de control.
+fn symlink_target_printable(link: &Path) -> bool {
+    !link.to_string_lossy().chars().any(|c| c.is_control())
+}
+
 /// Un symlink puede ser absoluto (se resuelve dentro del rootfs) o relativo sin subir por encima de la raiz.
 fn symlink_target_ok(parent_depth: usize, target: &Path) -> bool {
     let mut depth = parent_depth as i64;
@@ -1790,6 +1796,7 @@ struct LinkOp {
     hard: bool,
     dest: PathBuf,
     target: PathBuf,
+    root: PathBuf,
 }
 
 struct Extracted {
@@ -1974,6 +1981,13 @@ fn extract_entries<R: Read>(
             }
             EntryType::Symlink => {
                 let link = entry.link_name()?.ok_or("symlink without target")?.into_owned();
+                if !symlink_target_printable(&link) {
+                    return Err(format!(
+                        "package {} has a symlink /{} with a control character in its target",
+                        pkg.name, rel_str
+                    )
+                    .into());
+                }
                 let depth = rel.components().count().saturating_sub(1);
                 if !symlink_target_ok(depth, &link) {
                     return Err(format!(
@@ -1988,7 +2002,7 @@ fn extract_entries<R: Read>(
                     path: rel_str,
                     extra: link.to_string_lossy().to_string(),
                 });
-                out.links.push(LinkOp { hard: false, dest, target: link });
+                out.links.push(LinkOp { hard: false, dest, target: link, root: root.to_path_buf() });
             }
             EntryType::Link => {
                 let link = entry.link_name()?.ok_or("hardlink without target")?.into_owned();
@@ -1996,7 +2010,7 @@ fn extract_entries<R: Read>(
                 let src_str = src_rel.to_str().ok_or("path is not valid UTF-8")?.to_string();
                 let src = root.join(&src_rel);
                 out.files.push(FileRec { kind: 'h', path: rel_str, extra: src_str });
-                out.links.push(LinkOp { hard: true, dest, target: src });
+                out.links.push(LinkOp { hard: true, dest, target: src, root: root.to_path_buf() });
             }
             _ => {}
         }
@@ -2010,12 +2024,37 @@ fn cleanup_pending(ex: &Extracted) {
     }
 }
 
+/// El origen de un enlace duro debe ser un fichero regular que, resuelto, quede dentro del rootfs.
+/// Se comprueba al crear el enlace, porque los enlaces del paquete ya existen en ese momento.
+fn hardlink_source_ok(root: &Path, src: &Path) -> Res<()> {
+    let meta = fs::symlink_metadata(src)
+        .map_err(|_| format!("hardlink source {} does not exist", src.display()))?;
+    if !meta.file_type().is_file() {
+        return Err(format!("hardlink source {} is not a regular file", src.display()).into());
+    }
+    if let Some(parent) = src.parent() {
+        ensure_inside(root, parent)?;
+    }
+    let real = src.canonicalize()?;
+    let root_real = root.canonicalize()?;
+    if !real.starts_with(&root_real) {
+        return Err(format!("hardlink source {} resolves outside the rootfs", src.display()).into());
+    }
+    Ok(())
+}
+
 /// Fase 2: tmp -> destino (rename atomico por fichero), luego symlinks y hardlinks.
 fn commit(ex: &Extracted) -> Res<()> {
     for (tmp, dest) in &ex.pending {
         fs::rename(tmp, dest)?;
     }
     for l in &ex.links {
+        if let Some(parent) = l.dest.parent() {
+            ensure_inside(&l.root, parent)?;
+        }
+        if l.hard {
+            hardlink_source_ok(&l.root, &l.target)?;
+        }
         let _ = fs::remove_file(&l.dest);
         if l.hard {
             fs::hard_link(&l.target, &l.dest)?;
@@ -4164,6 +4203,13 @@ fn run() -> Res<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn symlink_target_with_control_characters_is_rejected() {
+        assert!(symlink_target_printable(Path::new("usr/bin/vi")));
+        assert!(!symlink_target_printable(Path::new("a\tb")));
+        assert!(!symlink_target_printable(Path::new("a\nb")));
+    }
+
     #[test]
     fn write_atomic_does_not_follow_symlinks() {
         let base = std::env::temp_dir().join(format!("kpkg-wa-{}", std::process::id()));

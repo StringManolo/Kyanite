@@ -234,7 +234,7 @@ jobs:
 
           WI-FI: at boot, if a Wi-Fi network was saved before, Kyanite connects to it by itself (it never delays the boot).
             kyanite-wifi scan                      list the networks in range
-            kyanite-wifi connect SSID [PASSWORD]   connect and remember the network (asks for the password if you omit it)
+            kyanite-wifi connect SSID [--open]     connect and remember the network (asks for the password when it is needed)
             kyanite-wifi list | forget SSID        saved networks | forget one
             kyanite-wifi status                    connection state and addresses
             kyanite-wifi country ES                regulatory country (two letters; it can limit or enable channels)

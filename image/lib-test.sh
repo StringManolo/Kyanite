@@ -829,7 +829,7 @@ echo "KYANITE-WIFITEST: access point up, dhcp server=$dhcpd"
 
 # 3) connect with the Kyanite command (only wlan0: wlan1 is the access point)
 echo "KYANITE-WIFITEST: kyanite-wifi connect"
-kyanite-wifi connect KyaniteTest kyanite-test-pass -i wlan0
+printf '%s\n' kyanite-test-pass | kyanite-wifi connect KyaniteTest -i wlan0
 echo "KYANITE-WIFITEST: connect exit code $?"
 assoc=none
 associated && assoc=ok

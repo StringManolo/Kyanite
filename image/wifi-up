@@ -2,7 +2,7 @@
 # Kyanite Wi-Fi: connect to wireless networks with wpa_supplicant (also available as: kyanite-wifi).
 #
 #   kyanite-wifi scan [-i IFACE]                    list the networks in range
-#   kyanite-wifi connect SSID [PASSWORD] [--open]   connect and remember the network
+#   kyanite-wifi connect SSID [--open]   connect and remember the network
 #                                                   (without a password it asks for one, if the network needs it)
 #   kyanite-wifi list                               saved networks
 #   kyanite-wifi forget SSID                        forget a saved network
@@ -44,7 +44,7 @@ usage() {
 Usage: kyanite-wifi <command> [options]
 
   scan [-i IFACE]                    list the networks in range
-  connect SSID [PASSWORD] [--open]   connect and remember the network
+  connect SSID [--open]   connect and remember the network
   list                               saved networks
   forget SSID                        forget a saved network
   status                             connection state and addresses
@@ -52,7 +52,9 @@ Usage: kyanite-wifi <command> [options]
   start [-i IFACE]                   start the connection with the saved networks
   stop [-i IFACE]                    stop the connection
 
-Without PASSWORD, "connect" asks for it when the network needs one.
+The password is asked for when the network needs one. When standard input is not a terminal it is
+read from there, for example: printf "%s\n" "$PASS" | kyanite-wifi connect SSID. It is never accepted
+as a command-line argument, where other users could read it.
 EOF
 }
 
@@ -288,7 +290,11 @@ cmd_scan() {
 
 cmd_connect() {
   SSID=$1
-  PASS=$2
+  PASS=""
+  if [ -n "${2:-}" ]; then
+    err "passwords cannot be given on the command line (other users can read them): leave it out to be asked, or pipe it on standard input"
+    return 1
+  fi
   if [ -z "$SSID" ]; then usage >&2; return 1; fi
   need_tools && pick_iface || return 1
   start_iface "$IFACE" || { err "could not start wpa_supplicant (see $LOG)"; return 1; }
@@ -309,9 +315,11 @@ cmd_connect() {
         read -r PASS
         $BB stty echo 2>/dev/null
         echo >&2
+      else
+        read -r PASS || PASS=""
       fi
       if [ -z "$PASS" ]; then
-        err "$SSID needs a password (use: kyanite-wifi connect SSID PASSWORD, or --open for an open network)"
+        err "$SSID needs a password (use: kyanite-wifi connect SSID --open for an open network, or type the password when asked)"
         return 1
       fi
     fi
@@ -321,6 +329,10 @@ cmd_connect() {
     len=${#PASS}
     if [ "$len" -lt 8 ] || [ "$len" -gt 63 ]; then
       err "the password must have between 8 and 63 characters"
+      return 1
+    fi
+    if [ -n "$(printf '%s' "$PASS" | $BB tr -d '[:print:]')" ]; then
+      err "the password contains characters that are not allowed"
       return 1
     fi
   fi
@@ -346,7 +358,13 @@ cmd_connect() {
     fi
     # protected management frames: optional (WPA3-only networks need them; not every build has the setting)
     cli set_network "$id" ieee80211w 1 > /dev/null 2>&1
-    [ "$(cli set_network "$id" psk "\"$PASS\"" 2>/dev/null)" = OK ] || ok=0
+    # The password goes to wpa_cli on its standard input (printf is a shell builtin): it never appears
+    # in a process command line, where any local user could read it from /proc.
+    res=$(printf 'set_network %s psk "%s"\nquit\n' "$id" "$PASS" | wpa wpa_cli -p "$CTRL" -i "$IFACE" 2>/dev/null)
+    case "$res" in
+      *OK*) ;;
+      *) ok=0 ;;
+    esac
   fi
   if [ "$ok" = 0 ]; then
     cli remove_network "$id" > /dev/null 2>&1

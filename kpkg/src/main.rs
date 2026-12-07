@@ -30,7 +30,7 @@ mod safe_fs;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-const VERSION: &str = "0.5.1";
+const VERSION: &str = "0.5.2";
 const DEFAULT_MIRROR: &str = "https://deb.debian.org/debian";
 const DEFAULT_SUITE: &str = "stable";
 const COMPONENT: &str = "main";
@@ -1796,6 +1796,7 @@ struct LinkOp {
     hard: bool,
     dest: PathBuf,
     target: PathBuf,
+    root: PathBuf,
 }
 
 struct Extracted {
@@ -1901,8 +1902,9 @@ fn extract_entries<R: Read>(
             return Err(format!("package exceeds the total extraction limit ({} bytes)", MAX_TOTAL_SIZE).into());
         }
 
-        // 3. directorio padre dentro del rootfs
+        // 3. directorio padre dentro del rootfs: se comprueba antes de crear nada y despues de crearlo
         if let Some(parent) = dest.parent() {
+            ensure_inside(root, parent)?;
             fs::create_dir_all(parent)?;
             ensure_inside(root, parent)?;
 
@@ -2001,7 +2003,7 @@ fn extract_entries<R: Read>(
                     path: rel_str,
                     extra: link.to_string_lossy().to_string(),
                 });
-                out.links.push(LinkOp { hard: false, dest, target: link });
+                out.links.push(LinkOp { hard: false, dest, target: link, root: root.to_path_buf() });
             }
             EntryType::Link => {
                 let link = entry.link_name()?.ok_or("hardlink without target")?.into_owned();
@@ -2009,7 +2011,7 @@ fn extract_entries<R: Read>(
                 let src_str = src_rel.to_str().ok_or("path is not valid UTF-8")?.to_string();
                 let src = root.join(&src_rel);
                 out.files.push(FileRec { kind: 'h', path: rel_str, extra: src_str });
-                out.links.push(LinkOp { hard: true, dest, target: src });
+                out.links.push(LinkOp { hard: true, dest, target: src, root: root.to_path_buf() });
             }
             _ => {}
         }
@@ -2023,12 +2025,37 @@ fn cleanup_pending(ex: &Extracted) {
     }
 }
 
+/// El origen de un enlace duro debe ser un fichero regular que, resuelto, quede dentro del rootfs.
+/// Se comprueba al crear el enlace, porque los enlaces del paquete ya existen en ese momento.
+fn hardlink_source_ok(root: &Path, src: &Path) -> Res<()> {
+    let meta = fs::symlink_metadata(src)
+        .map_err(|_| format!("hardlink source {} does not exist", src.display()))?;
+    if !meta.file_type().is_file() {
+        return Err(format!("hardlink source {} is not a regular file", src.display()).into());
+    }
+    if let Some(parent) = src.parent() {
+        ensure_inside(root, parent)?;
+    }
+    let real = src.canonicalize()?;
+    let root_real = root.canonicalize()?;
+    if !real.starts_with(&root_real) {
+        return Err(format!("hardlink source {} resolves outside the rootfs", src.display()).into());
+    }
+    Ok(())
+}
+
 /// Fase 2: tmp -> destino (rename atomico por fichero), luego symlinks y hardlinks.
 fn commit(ex: &Extracted) -> Res<()> {
     for (tmp, dest) in &ex.pending {
         fs::rename(tmp, dest)?;
     }
     for l in &ex.links {
+        if let Some(parent) = l.dest.parent() {
+            ensure_inside(&l.root, parent)?;
+        }
+        if l.hard {
+            hardlink_source_ok(&l.root, &l.target)?;
+        }
         let _ = fs::remove_file(&l.dest);
         if l.hard {
             fs::hard_link(&l.target, &l.dest)?;
