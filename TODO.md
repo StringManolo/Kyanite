@@ -84,6 +84,7 @@ echoke -flusho -extproc
 - Test sh and env bash scripts (needs some thinking here about glue by default by allowing user to swap to bash, maybe a security warning with a list of options build into Kpkg)
 - /bin/sh points to the init directory. Any Debian package with #!/bin/sh would launch the init directory instead of a shell. That's why the MOTD runs its scripts with /bin/brush. A future solution is to have the init directory, if it's not PID 1, execute brush with the received arguments.
 - Program nightly releases when any core dependency updates (requires tracking of them all)
+- Add encrypted and compressedautomatic incremental backups (can be opt-out) and rollbacks with index and dates. (In the future integrate with third party backups)  
 
 ### Size
 - ~~Remove /usr/share/vim/vim91/doc/version9.txt (2 MB)~~
@@ -193,6 +194,9 @@ echoke -flusho -extproc
 
 ### Advanced/Experimental
 - Reimplementation of proot / qemu in Rust for user mode Kyanite. (Improving performance, speed and emulation). Thinking about runtimes, or modifiying libc and other libs to use custom routes, this would give Kyanite native performance on Android no root
+
+### Community
+- Make some posts dedicated to the English, Spanish, Russian and Chinese comunity. (Once the proyect is more stable)
 
 ### Acknowledges
 - If you help in any way, your name will be on a dedicated file where you can promo your stuff ( if you want to :) )
