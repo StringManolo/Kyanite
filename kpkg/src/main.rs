@@ -34,7 +34,7 @@ mod safe_fs;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-const VERSION: &str = "0.5.2";
+const VERSION: &str = "0.5.3";
 const DEFAULT_MIRROR: &str = "https://deb.debian.org/debian";
 const DEFAULT_SUITE: &str = "stable";
 const COMPONENT: &str = "main";

@@ -22,7 +22,7 @@ echoke -flusho -extproc
 - Upgrade don't apply cleanly to init component (add option to 'force' to don't generate '-new' files for core components when specified on the update patch -should not be needed at all, since users don't need to edit this components)
 - ~~Test if base apk updates work for arm32 (or it downloads the arm64 rootfs)~~
 - Sometimes the terminal insters a line break randomly when pressing a key. (This is a problem either with brush, or with the init system. Should find how to reproduce the bug and swap brush for bash to check where the problem is at) UPDATE: Need to reproduce in Redmi Note 14.
-- kpkg error when manually cancelling a software install: /var/lib/kpkg/lock
+- ~~kpkg error when manually cancelling a software install: /var/lib/kpkg/lock~~
 - Full kernel in user space (middleground between proot and qemu)
 
 ### Security

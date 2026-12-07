@@ -20,6 +20,12 @@
 
 ## kpkg
 
+### [0.5.3] - 2026-12-07
+- Fixed CWE-667: `kpkg` no longer becomes permanently locked after a crash, `Ctrl+C`, `SIGKILL` or a power loss. The lock is now held with `flock()` on an open descriptor instead of by exclusive creation of `var/lib/kpkg/lock`, so the kernel releases it automatically when the process exits or the system reboots. The lock file itself is kept on disk and never unlinked, which also removes the race where one process could delete the lock while another held it.
+- During `kpkg upgrade`, the lock descriptor is inherited by the staged `kpkg` through `KPKG_LOCK_FD`, so the lock is held for the whole `base-apply` even if the parent exits. The inherited descriptor is validated with `fcntl(F_GETFD)` before use and compared against the lock file with `fstat` (device and inode); a forged or closed `KPKG_LOCK_FD` is rejected without dereferencing an invalid descriptor.
+- `base-apply` now requires the pending update marker in both the inherited-descriptor and the legacy paths.
+- Existing lock files are checked for ownership and corrected to mode `0600` after the lock is acquired.
+
 ### [0.5.2] - 2026-12-07
 - - Fixed CWE-61 in parent directory creation: during extraction, the parent directory of an archive entry was created before it was checked to be inside the rootfs. If an existing symbolic link pointed outside the rootfs, directories could be created on the host before the operation was rejected. The parent is now checked before anything is created and again afterwards.
 - Fixed CWE-61 in hard-link creation: the source of a hard link was checked only lexically, and links created earlier in the same archive could redirect it outside the rootfs. Hard-link sources are now checked when the link is created: they must be regular files that resolve inside the rootfs. The parent directory of every link destination is also checked at creation time.
