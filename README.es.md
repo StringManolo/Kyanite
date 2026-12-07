@@ -14,7 +14,7 @@ Kyanite es un sistema Linux pequeño, fácil de llevar y fácil de usar. Sus her
 - **Más seguro por diseño:** el sistema de inicio, el gestor de paquetes, la shell y los comandos básicos están escritos en Rust.
 - **Mucho software:** `kpkg` instala programas desde los repositorios de Debian.
 - **Familiar:** comandos habituales y una shell interactiva, listos para usar.
-- **Funciona como una app:** no reemplaza tu sistema operativo. En Android es una app normal; en Linux funciona dentro de una carpeta.
+- **Puede funcionar como una app:** no reemplaza tu sistema operativo. En Android es una app normal; en Linux funciona dentro de una carpeta.
 
 ¿Eres nuevo en Linux? El [glosario](docs/es/glossary.md) explica en lenguaje sencillo las palabras técnicas que aparecen aquí.
 
