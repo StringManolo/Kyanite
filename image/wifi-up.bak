@@ -319,7 +319,7 @@ cmd_connect() {
         read -r PASS || PASS=""
       fi
       if [ -z "$PASS" ]; then
-        err "$SSID needs a password (use: kyanite-wifi connect SSID PASSWORD, or --open for an open network)"
+        err "$SSID needs a password (use: kyanite-wifi connect SSID --open for an open network, or type the password when asked)"
         return 1
       fi
     fi
@@ -331,7 +331,9 @@ cmd_connect() {
       err "the password must have between 8 and 63 characters"
       return 1
     fi
-    if [ -n "$(printf '%s' "$PASS" | $BB tr -d '[:print:]')" ]; then
+    # Octal ranges, not [:print:]: busybox tr does not reliably take character classes with -d.
+    stripped=$(printf '%s' "$PASS" | $BB tr -d '\000-\037\177')
+    if [ "$stripped" != "$PASS" ]; then
       err "the password contains characters that are not allowed"
       return 1
     fi

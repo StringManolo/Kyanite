@@ -331,10 +331,17 @@ cmd_connect() {
       err "the password must have between 8 and 63 characters"
       return 1
     fi
-    if [ -n "$(printf '%s' "$PASS" | $BB tr -d '[:print:]')" ]; then
+    # Octal ranges, not [:print:]: busybox tr does not reliably take character classes with -d.
+    stripped=$(printf '%s' "$PASS" | $BB tr -d '\000-\037\177')
+    if [ "$stripped" != "$PASS" ]; then
       err "the password contains characters that are not allowed"
       return 1
     fi
+    case "$PASS" in
+      *\"*|*\\*)
+        err "the password cannot contain double quotes or backslashes"
+        return 1 ;;
+    esac
   fi
 
   # replace the network if it was saved already
