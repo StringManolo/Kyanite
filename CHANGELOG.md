@@ -2,6 +2,9 @@
 
 ## rootfs
 
+### [0.4.1] - 2026-12-07
+- Fixed CWE-732: release archives stored core binaries, configuration and trust keys owned by the CI runner UID (1001) instead of root. The archive is now created with root ownership (0:0).
+
 ### [0.4.0] - 2026-12-07
 - Prevented command injection through malicious Git branch names in the interactive Brush prompt.
 
