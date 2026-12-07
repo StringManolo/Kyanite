@@ -424,12 +424,13 @@ dependencies = [
 
 [[package]]
 name = "kpkg"
-version = "0.3.3"
+version = "0.5.2"
 dependencies = [
  "ar",
  "ed25519-dalek",
  "flate2",
  "hex",
+ "libc",
  "rsa",
  "rustix",
  "sha1",

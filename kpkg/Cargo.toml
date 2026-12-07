@@ -4,6 +4,7 @@ version = "0.5.2"
 edition = "2021"
 
 [dependencies]
+libc = "0.2"
 ureq = "2.9"
 xz2 = "0.1"
 flate2 = "1.0"

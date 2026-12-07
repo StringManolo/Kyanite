@@ -19,7 +19,7 @@ echoke -flusho -extproc
 ```
 > Also could be a grub screen resolution problem. Error happened once in a Red Mi Note 14 in Proot (I believe), so there is a hidden issue here worth to investigate.
 
-- Upgrade don't apply cleanly to init component (add option to 'force' to don't generate '-new' files for core components when specified on the update patch)
+- Upgrade don't apply cleanly to init component (add option to 'force' to don't generate '-new' files for core components when specified on the update patch -should not be needed at all, since users don't need to edit this components)
 - ~~Test if base apk updates work for arm32 (or it downloads the arm64 rootfs)~~
 - Sometimes the terminal insters a line break randomly when pressing a key. (This is a problem either with brush, or with the init system. Should find how to reproduce the bug and swap brush for bash to check where the problem is at) UPDATE: Need to reproduce in Redmi Note 14.
 - kpkg error when manually cancelling a software install: /var/lib/kpkg/lock
@@ -36,6 +36,7 @@ echoke -flusho -extproc
 - Avoid supply chain attacks to access repo secrets on all 3 repos
 - Add a first party scan tool for the code and other issues
 - Add some cron like job to autopdate/upgrade
+- VPN integration
 
 ### Quality Of Life
 - Add better logs to init (translate to english too)
