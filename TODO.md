@@ -28,23 +28,24 @@ echoke -flusho -extproc
 
 ### Security
 - Improve all files 1 by 1.
-- Make sure last security patches of kpkg overide stable
+- ~~Make sure last security patches of kpkg overide stable~~
 - ~~Add opengpg check of signatures pre https~~
 - ~~PRIORITY Add autopdate from nightly realeases created from github actions (only when a core component updates) (check how to automatize to rebuild on security related updates of any of the sofware) (download the tarball, readchangelogs or missmatched sha, and replace)~~
 - Balance between using musl static vs glib dinamic for shiped bins
 - Check for new features
 - Add user, roles, etc for PC images (by default is root user)
-- Avoid supply chain attacks to access repo secrets on all 3 repos
+- ~~Avoid supply chain attacks to access repo secrets on all 3 repos~~ (mitigated in Kyanite by pinning. More work can be done to avoid very advanced supply chain attacks).
 - Add a first party scan tool for the code and other issues
 - Add some cron like job to autopdate/upgrade
-- VPN integration
+- Add updates to core images, like Alpine Kernel LTS for x86 (currently image has to be rebuilt from scratch, do there is no update support outside of the rootfs)
+- VPN integration (Specially for rootfs  something similar to whonix -in concept- can be done without that much enginerring for sure)
 
 ### Quality Of Life
 - Add better logs to init (translate to english too)
 - ~~Add preconfigured scripts~~
 - ~~Add MOTD~~ (Improve MOTD)
 - Add ~~custom PS1 + alias +~~ good default brush config (.bashrc)
-- ~~Ship vi~~ (check if rust ports are available) by default
+- ~~Ship vi (check if rust ports are available) by default~~ (Currently we shipping Kvi)
 - Check if installing other shells messes with init and/or brush
 - ~~Ship as own APK for Android with DebianLiveCD4Android as base APK.~~
 - ~~Add proot-distro install script in the repo~
@@ -52,16 +53,16 @@ echoke -flusho -extproc
 - Missing basics: ~~find, grep, which, wait~~, getconf, pthread?, ~~sed, file, command~~, nc
 - Basics are being made here: https://github.com/StringManolo/uutils-extra ~~(IMPORTANT: Include them in the workflow to ship right arch into rootfs)~~
 - Recycle bin
-- Fix KyaniteAndroid defaults to autoinstall and autostart the system by default in the first run (after apk install), to help non tech users.
+- Fix KyaniteAndroid defaults to autoinstall and autostart the system by default in the first run (after apk install), to help non tech users. (triggrer autoupdate permisions before first update, so autoupdate works by default after installing)
 - System and normal, should be defaults in settings
 - CloudBackups
 - Remove spanish from init and build workflow
 - Add openrc and needed hooks
 - Swap Kernel + Check Rufus installs
-- Patch apps that work but they think they don't like nmap (using hook)
+- Patch apps that work but they think they don't like nmap (using hooks)
 - Include support for X11?
 - ~~Test different vimrc configs and themes (exclude from vim-tiny?)~~
-- update/translate SECURITY.md
+- update/translate all docu to last version 
 - Fix gcc libs not installed properly (need hooks)
 - ~~Add support for arm32~~
 - ~~Add hints for missing commands~~
@@ -69,7 +70,7 @@ echoke -flusho -extproc
 - Basic GUI for PC users of the Hardware image
 - Check to compress libqemu.so if its not already (its 30MB)
 - Add test results to docu
-- Add users (no solo root)
+- Add users (no solo root. https://github.com/uutils/shadow/tree/main looks promising for a Rust implementation with good roadmap and maintenance)
 
 
 ### Dev QOL
@@ -82,7 +83,7 @@ echoke -flusho -extproc
 - ~~Test on proot distro (pr to termux distros?)~~ (Need docker versions on docker hub)
 - Test sh and env bash scripts (needs some thinking here about glue by default by allowing user to swap to bash, maybe a security warning with a list of options build into Kpkg)
 - /bin/sh points to the init directory. Any Debian package with #!/bin/sh would launch the init directory instead of a shell. That's why the MOTD runs its scripts with /bin/brush. A future solution is to have the init directory, if it's not PID 1, execute brush with the received arguments.
-- Program nightly releases when any core dependency updates (requires tracking)
+- Program nightly releases when any core dependency updates (requires tracking of them all)
 
 ### Size
 - ~~Remove /usr/share/vim/vim91/doc/version9.txt (2 MB)~~
@@ -106,9 +107,10 @@ echoke -flusho -extproc
 - Use as base to new security based distro (based on SOSCW but made with a single install script that download the lastest versions and patches them. Every tool has its own script and they are all called from a main script -this should be done in actions to ship the tools.tar.xz on demand?-)
 - Webpage (githubpages and stringmanolo.qzz.io as a download webpage)
 - Demo video
-- Sign the apk
+- ~~Sign the apk~~
 - Fix fastlane and apk to playstore (paid)
 - Apk to fdroid free
+- Keep working on Kyanite Black
 
 
 ### Packages tested
@@ -187,11 +189,10 @@ echoke -flusho -extproc
   - `gcc, make and family`
 
 ### Packages to valorate
-- Systemd / OpenRC
+- Systemd / OpenRC / other (rust port / implementatiob more likely)
 
 ### Advanced/Experimental
 - Reimplementation of proot / qemu in Rust for user mode Kyanite. (Improving performance, speed and emulation). Thinking about runtimes, or modifiying libc and other libs to use custom routes, this would give Kyanite native performance on Android no root
-- Users in Kyanite proot (currently there is only the Root user)
 
 ### Acknowledges
-- If you help in any way, your name will be here ( if you want to :) )
+- If you help in any way, your name will be on a dedicated file where you can promo your stuff ( if you want to :) )
