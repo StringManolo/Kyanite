@@ -67,6 +67,7 @@ echoke -flusho -extproc
 - Basic GUI for PC users of the Hardware image
 - Check to compress libqemu.so if its not already (its 30MB)
 - Add test results to docu
+- Add users (no solo root)
 
 
 ### Dev QOL

@@ -42,7 +42,7 @@ jobs:
       # ============================================================
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history + tags, needed by "git describe" below.
           fetch-depth: 0
@@ -230,7 +230,7 @@ jobs:
 
           # uutils coreutils (Rust): ls, cat, cp, mv, rm, ... como applets de un binario multicall
           install -m 0755 "./coreutils-install/bin/coreutils" "$ARCH_DIR/usr/bin/coreutils"
-          UUTILS_APPLETS="arch b2sum base32 base64 basename basenc cat chgrp chmod chown cksum comm cp csplit cut date dd df dir dircolors dirname du echo expand expr factor false fmt fold groups head hostname id install join kill link ln logname ls md5sum mkdir mkfifo mknod mktemp mv nice nl nohup nproc numfmt od paste pathchk pr printenv printf ptx pwd readlink realpath rm rmdir seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stty sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink vdir wc whoami yes"
+          UUTILS_APPLETS="arch b2sum base32 base64 basename basenc cat chgrp chmod chown cksum comm cp csplit cut date dd df dir dircolors dirname du echo env expand expr factor false fmt fold groups head hostname id install join kill link ln logname ls md5sum mkdir mkfifo mknod mktemp mv nice nl nohup nproc numfmt od paste pathchk pr printenv printf ptx pwd readlink realpath rm rmdir seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stty sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink vdir wc whoami yes"
           for applet in $UUTILS_APPLETS; do
             ln -sfn coreutils "$ARCH_DIR/usr/bin/$applet"
           done
@@ -332,93 +332,41 @@ jobs:
           esac
 
           # --------------------------------------------------------
-          # 7.4 Download glibc runtime + vi (vim-tiny)
+          # 7.4 Download glibc runtime from Debian stable
           # --------------------------------------------------------
 
-          echo "Downloading glibc runtime and vi ($DEBIAN_ARCH)..."
+          # The glibc runtime (libc6 and libgcc-s1) comes from Debian stable, the
+          # same suite kpkg installs packages from, downloaded inside a
+          # debian:stable-slim container. It does not come from the Ubuntu CI runner.
 
-          if [ "$DEBIAN_ARCH" != "amd64" ]; then
-            sudo dpkg --add-architecture "$DEBIAN_ARCH"
-            CODENAME="$(. /etc/os-release && echo "$VERSION_CODENAME")"
-
-            # El mirror principal de Ubuntu solo sirve amd64: se limita para
-            # que apt no pida arm64/armhf alli (daria 404).
-            if [ -f /etc/apt/sources.list.d/ubuntu.sources ] \
-               && ! grep -q '^Architectures:' /etc/apt/sources.list.d/ubuntu.sources; then
-              sudo sed -i '/^Types: deb/a Architectures: amd64' /etc/apt/sources.list.d/ubuntu.sources
-            fi
-
-            # Los paquetes arm/arm64 de Ubuntu viven en ports.ubuntu.com
-            sudo tee /etc/apt/sources.list.d/ports.sources > /dev/null <<EOF
-          Types: deb
-          URIs: http://ports.ubuntu.com/ubuntu-ports
-          Suites: $CODENAME $CODENAME-updates
-          Components: main universe
-          Architectures: arm64 armhf
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-          EOF
-            sudo apt-get update -qq
-          fi
+          echo "Downloading glibc runtime from Debian stable ($DEBIAN_ARCH)..."
 
           mkdir deb_extract
-          cd deb_extract
-
-          if [ "$DEBIAN_ARCH" = "amd64" ]; then
-            # Legacy editor: vim-tiny (kept for possible rollback).
-            apt-get download libc6 libgcc-s1
-            #apt-get download \
-            #  vim-tiny vim-common \
-            #  libacl1 libselinux1 libpcre2-8-0 libtinfo6 \
-            #  ncurses-base
-            apt-get download \
-              libacl1 libselinux1
-          else
-            A="$DEBIAN_ARCH"
-            apt-get download "libc6:$A" "libgcc-s1:$A"
-            apt-get download "gnu-coreutils:$A" || apt-get download "coreutils:$A"
-
-            # Legacy editor: vim-tiny (kept for possible rollback).
-            # apt-get download "vim-tiny:$A" "libpcre2-8-0:$A" "libtinfo6:$A"
-            
-            # armhf pasó por la transicion t64: algunos paquetes cambian de nombre
-            for lib in libacl1 libselinux1; do
-              apt-get download "${lib}:$A" || apt-get download "${lib}t64:$A"
-            done
-            # Paquetes independientes de arquitectura: primero la forma :arch,
-            # si no, el nombre simple.
-            # Legacy Editor too   #for pkg in vim-common ncurses-base; do
-            #  apt-get download "$pkg:$A" || apt-get download "$pkg"
-            #done
-          fi
+          docker run --rm \
+            -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+            -v "$PWD/tools/fetch-debian-runtime.sh:/fetch.sh:ro" \
+            -v "$PWD/deb_extract:/out" \
+            debian:stable-slim \
+            bash /fetch.sh "$DEBIAN_ARCH" /out
 
           # --------------------------------------------------------
-          # 7.5 Extract Debian packages
+          # 7.5 Install the glibc runtime
           # --------------------------------------------------------
 
-          for deb in *.deb; do
-            echo "  $deb -> arch: $(dpkg-deb -f "$deb" Architecture)"
-            dpkg-deb -x "$deb" .
-          done
+          # Only libc6 and libgcc-s1 are part of the base: every Debian program
+          # needs them. Any other library is installed by kpkg together with the
+          # package that asks for it. The script also writes
+          # /etc/kpkg/assume-installed. (env is the uutils applet, not GNU env.)
+          bash tools/install-glibc-runtime.sh \
+            deb_extract "$ARCH_DIR" "$LIB_PREFIX" "$LOADER_NAME"
 
-          # --------------------------------------------------------
-          # 7.6 Install multiarch libraries
-          # --------------------------------------------------------
-
-          echo "Installing multiarch libraries..."
-
-          if [ -d "lib/$LIB_PREFIX" ]; then
-            cp -a "lib/$LIB_PREFIX/." "../$ARCH_DIR/lib/"
-          fi
-
-          if [ -d "usr/lib/$LIB_PREFIX" ]; then
-            cp -a "usr/lib/$LIB_PREFIX/." "../$ARCH_DIR/usr/lib/"
-          fi
+          rm -rf deb_extract
 
           # --------------------------------------------------------
           # 7.6b Install vi (vim-tiny) and the terminfo database
           # --------------------------------------------------------
 
-          
+
           # Legacy Vim installation.
           # Kept commented for possible rollback or replacement.
 
@@ -461,33 +409,6 @@ jobs:
 
 
           # --------------------------------------------------------
-          # 7.7 Install the actual dynamic linker
-          # --------------------------------------------------------
-
-          echo "Locating dynamic linker: $LOADER_NAME"
-
-          # Do not copy a potentially broken absolute symlink.
-          # Locate the actual loader binary inside the extracted
-          # Debian packages and install it directly into /lib.
-
-          LOADER_SOURCE="$(
-            find . -type f -name "$LOADER_NAME" -print -quit
-          )"
-
-          if [ -z "$LOADER_SOURCE" ]; then
-            echo "ERROR: Dynamic linker not found: $LOADER_NAME"
-            echo "Available loader candidates:"
-            find . -name 'ld-linux*' -ls || true
-            exit 1
-          fi
-
-          echo "Found loader: $LOADER_SOURCE"
-
-          install -D -m 0755 \
-            "$LOADER_SOURCE" \
-            "../$ARCH_DIR/lib/$LOADER_NAME"
-
-          # --------------------------------------------------------
           # 7.8 AMD64 ELF interpreter compatibility
           # --------------------------------------------------------
 
@@ -498,42 +419,11 @@ jobs:
 
             ln -sfn \
               "../lib/$LOADER_NAME" \
-              "../$ARCH_DIR/lib64/$LOADER_NAME"
+              "$ARCH_DIR/lib64/$LOADER_NAME"
 
           fi
 
           # (armhf pide /lib/ld-linux-armhf.so.3, que ya queda instalado en 7.7)
-
-          # --------------------------------------------------------
-          # 7.9 Install env
-          # --------------------------------------------------------
-
-          echo "Installing env..."
-
-          if [ "$DEBIAN_ARCH" != "amd64" ]; then
-
-            if [ -f usr/bin/env ]; then
-              cp -L usr/bin/env "../$ARCH_DIR/usr/bin/env"
-
-            elif [ -f usr/bin/gnuenv ]; then
-              cp -L usr/bin/gnuenv "../$ARCH_DIR/usr/bin/env"
-
-            else
-              echo "ERROR: env/gnuenv not found in the coreutils package ($DEBIAN_ARCH)"
-              ls -la usr/bin/ | head -50
-              exit 1
-            fi
-
-          fi
-
-          cd ..
-          rm -rf deb_extract
-
-          # AMD64 env comes from the native Ubuntu runner.
-
-          if [ "$DEBIAN_ARCH" = "amd64" ]; then
-            install -m 0755 /usr/bin/env "$ARCH_DIR/usr/bin/env"
-          fi
 
           # --------------------------------------------------------
           # 7.10 Verify dynamic linker
@@ -546,6 +436,75 @@ jobs:
           if [ "$DEBIAN_ARCH" = "amd64" ]; then
             test -L "$ARCH_DIR/lib64/$LOADER_NAME"
             test -e "$ARCH_DIR/lib64/$LOADER_NAME"
+          fi
+
+          # --------------------------------------------------------
+          # 7.10b Verify shared-library dependencies
+          # --------------------------------------------------------
+
+          # Every shared library that a library of the glibc runtime needs must
+          # exist inside the rootfs. This catches a missing dependency (for
+          # example a package renamed in a new Debian release) at build time.
+
+          echo "Checking shared-library dependencies..."
+
+          MISSING=0
+          while IFS= read -r ELF; do
+            for NEED in $(readelf -d "$ELF" 2>/dev/null | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+              if [ ! -e "$ARCH_DIR/lib/$NEED" ] && [ ! -e "$ARCH_DIR/usr/lib/$NEED" ]; then
+                echo "::error::$ELF needs $NEED, which is not in the rootfs"
+                MISSING=1
+              fi
+            done
+          done < <(
+            find -L "$ARCH_DIR/lib" "$ARCH_DIR/usr/lib" -maxdepth 1 -type f -name '*.so*'
+          )
+
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
+
+          # On x86_64 the runner can run the result: a dynamically linked program
+          # of the runner must start using only the rootfs loader and libraries
+          # (that is, the Debian glibc).
+          if [ "$DEBIAN_ARCH" = "amd64" ]; then
+            "$ARCH_DIR/lib/$LOADER_NAME" \
+              --library-path "$PWD/$ARCH_DIR/lib:$PWD/$ARCH_DIR/usr/lib" \
+              /usr/bin/true
+            echo "A dynamic program runs with the Debian glibc runtime"
+          fi
+
+          # --------------------------------------------------------
+          # 7.10c Verify env (uutils applet)
+          # --------------------------------------------------------
+
+          # /usr/bin/env must be the uutils applet. Debian scripts use it in
+          # their shebang (#!/usr/bin/env ...), so it is checked in more detail.
+
+          test "$(readlink "$ARCH_DIR/usr/bin/env")" = "coreutils"
+
+          if [ "$DEBIAN_ARCH" = "amd64" ]; then
+            COREUTILS="$PWD/$ARCH_DIR/usr/bin/coreutils"
+            ENVBIN="$PWD/$ARCH_DIR/usr/bin/env"
+
+            "$COREUTILS" --list | grep -qx env
+
+            # -i clears the environment, NAME=value sets it.
+            test "$(A=1 "$ENVBIN" -i B=2 "$COREUTILS" printenv B)" = "2"
+            test "$("$ENVBIN" -i B=2 "$COREUTILS" printenv A || true)" = ""
+
+            # -S splits a string into arguments (what "#!/usr/bin/env -S ..." uses).
+            test "$(A=1 "$ENVBIN" -S "$COREUTILS printenv A")" = "1"
+
+            # A real shebang that goes through env.
+            SHEBANG_TEST="$(mktemp)"
+            printf '#!%s -S %s echo shebang-ok\n' "$ENVBIN" "$COREUTILS" > "$SHEBANG_TEST"
+            chmod +x "$SHEBANG_TEST"
+            case "$("$SHEBANG_TEST")" in
+              shebang-ok*) echo "env (uutils) works, including shebangs" ;;
+              *) echo "::error::shebang through env failed"; rm -f "$SHEBANG_TEST"; exit 1 ;;
+            esac
+            rm -f "$SHEBANG_TEST"
           fi
 
           # --------------------------------------------------------
@@ -563,20 +522,7 @@ jobs:
 
           chmod 1777 "$ARCH_DIR/tmp"
 
-          # Paquetes que kpkg debe dar por instalados (ya vienen en este rootfs).
-          # Se incluyen tambien los nombres t64 (armhf y Debian/Ubuntu recientes).
-          mkdir -p "$ARCH_DIR/etc/kpkg"
-          #printf '%s\n' \
-          #  libc6 libgcc-s1 coreutils \
-          #  libacl1 libselinux1 \ 
-          #  libacl1t64 libselinux1t64 \
-          #  > "$ARCH_DIR/etc/kpkg/assume-installed"
-
-          printf '%s\n' libc6 libgcc-s1 coreutils libacl1 libselinux1 libacl1t64 libselinux1t64 > "$ARCH_DIR/etc/kpkg/assume-installed"
-
-
-          # vim-tiny vim-common \
-          # LEGACY # libpcre2-8-0 libtinfo6 ncurses-base \
+          # /etc/kpkg/assume-installed was written in 7.5 from the packages installed.
 
           # --------------------------------------------------------
           # 7.11a Debian archive keyring (kpkg: firma de repositorios)
@@ -754,7 +700,7 @@ jobs:
       # ============================================================
 
       - name: Upload Clean Rootfs Artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kyanite-rootfs-${{ matrix.arch }}
           path: kyanite-rootfs-${{ matrix.arch }}.tar.xz
@@ -765,7 +711,7 @@ jobs:
       # ============================================================
 
       - name: Upload SHA256 Checksum Artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kyanite-rootfs-${{ matrix.arch }}-sha256
           path: kyanite-rootfs-${{ matrix.arch }}.tar.xz.sha256
@@ -773,7 +719,7 @@ jobs:
 
       - name: Upload signature Artifact
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kyanite-rootfs-${{ matrix.arch }}-sha256-sig
           path: kyanite-rootfs-${{ matrix.arch }}.tar.xz.sha256.sig
@@ -785,7 +731,7 @@ jobs:
 
       - name: Release to GitHub
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: |
             kyanite-rootfs-${{ matrix.arch }}.tar.xz

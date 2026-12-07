@@ -655,7 +655,8 @@ jobs:
           ARCHIVE_NAME="kyanite-rootfs-${{ matrix.arch }}.tar.xz"
           HASH_NAME="${ARCHIVE_NAME}.sha256"
 
-          tar --numeric-owner \
+          sudo chown -R 0:0 "rootfs-${{ matrix.arch }}"
+          tar --numeric-owner --owner=0 --group=0 \
             -cf - \
             -C "rootfs-${{ matrix.arch }}" . \
             | xz -9 -T0 > "$ARCHIVE_NAME"
