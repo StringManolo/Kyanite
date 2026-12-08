@@ -3,8 +3,9 @@
 ### Investigate
 - ~~Check why x86 build is double the size of arm~~
 - ~~Qemu error: tcsetpgrp(0, 166) FALLO: Not a tty (os error 25)~~
-- ~~Also fix tty on qemu~~ (Error did come back, no idea why, working settings:
-```
+- ~~Also fix tty on qemu~~ (Error did come back, no idea why:
+Working Settings:
+```bash
 root@kyanite:~ # stty -a
 speed 8035720 baud; rows 55; columns 80; line = 0;
 intr = ^C; quit = ^\; erase = ^?; kill = ^U; eof = ^D; eol = <undef>;
@@ -16,7 +17,44 @@ werase = ^W; lnext = ^V; discard = ^O; min = 1; time = 0;
 opost -olcuc -ocrnl onlcr -onocr -onlret -ofdel nl0 cr0 tab0 bs0 vt0 ff0
 isig icanon iexten echo echoe echok -echonl -noflsh -tostop -echoprt echoctl
 echoke -flusho -extproc
+```  
+  
+Bugged Settings:
+```bash
+root@kyanite:~ # stty -a
+speed 38400 baud; rows 56; columns 60; line = 0;
+intr = ^C; quit = ^\; erase = ^?; kill = ^U; eof = ^D;
+eol = <undef>; eol2 = <undef>; swtch = <undef>; start = ^Q;
+stop = ^S; susp = ^Z; rprnt = ^R; werase = ^W; lnext = ^V;
+discard = ^O; min = 1; time = 0;
+-parenb -parodd -cmspar cs8 hupcl -cstopb cread clocal
+-crtscts
+-ignbrk -brkint -ignpar -parmrk -inpck -istrip -inlcr -igncr
+icrnl -ixoff -tandem ixon -ixany -imaxbel -iutf8
+opost -olcuc -ocrnl onlcr -onocr -onlret -ofdel nl0 cr0 tab0
+bs0 vt0 ff0
+isig icanon iexten echo echoe echok -echonl -noflsh -tostop
+-echoprt echoctl echoke -flusho -extproc
 ```
+
+> brush --input-backend basic # This fixes the linebreak problem, but Syntax highlight is lost. Check the end of this file for Gemini proposed solution. 
+
+
+- Bug in kpkg in Qemu:
+```bash
+[1] root@kyanite:~ # reset
+error: command not found: reset
+hint: install it with: kpkg add ncurses-bin
+
+
+
+
+[127] root@kyanite:~ # apk update
+[*] Trusting 33 OpenPGP key(s) for repository signatures
+[*] Fetching https://deb.debian.org/debian/dists/stable/InRelease
+[-] Error: https://deb.debian.org/debian/dists/stable/InRelease: Dns Failed: resolve dns name 'deb.debian.org:443': failed to lookup address information: Try again
+```
+
 > Also could be a grub screen resolution problem. Error happened once in a Red Mi Note 14 in Proot (I believe), so there is a hidden issue here worth to investigate. Update: Happened again in Huawei P40, opening a file with Kvi fixed it. 
 
 - Upgrade don't apply cleanly to init component (add option to 'force' to don't generate '-new' files for core components when specified on the update patch -should not be needed at all, since users don't need to edit this components)
@@ -203,3 +241,69 @@ echoke -flusho -extproc
 
 ### Acknowledges
 - If you help in any way, your name will be on a dedicated file where you can promo your stuff ( if you want to :) )
+
+
+
+
+## Gemini proposed solution for reedline bug 
+
+> It says is for Qemu, where the bug is reproducible, but I have found this bug on a Red Note smartphone. So needs more investigation.
+
+To make `reedline` work properly inside QEMU, you need to ensure that **the guest system has a real pseudoterminal (PTY) with a valid window size** and that **the byte stream from your host terminal arrives clean (without double processing)**.
+
+The issue happens because QEMU's basic serial console (`ttyS0`) has no real dimensions for the kernel nor transmits window resize signals (`SIGWINCH`), and `crossterm` (the low-level library used by `reedline`) often reads a width of `0` columns or drops ANSI cursor position responses.
+
+Apply these solutions depending on how you connect to QEMU:
+
+---
+
+### 1. Wrap it in a pseudoterminal (PTY) inside QEMU (Fastest)
+Instead of running `brush` directly on the raw serial port (`ttyS0`), allocate a real PTY inside the virtual machine before launching `brush`:
+
+* **Using `script` (included in almost all Linux distros):**
+  ```bash
+  script -qc "brush" /dev/null
+  ```
+  This creates a real `/dev/pts/X` device with full terminal capabilities, which usually unblocks `reedline`'s cursor queries.
+
+* **Using `tmux` or `screen` inside QEMU:**
+  If the image has `tmux` or `screen` installed, run `tmux` and launch `brush` inside it. `tmux` acts as a full terminal emulator (`TERM=screen-256color`) that responds properly to `reedline`.
+
+---
+
+### 2. Use `virtio-console` (`hvc0`) instead of a serial port (`ttyS0`)
+The traditional emulated serial port (`ttyS0`) has virtualized hardware limitations. If you boot QEMU with VirtIO console support, the guest kernel creates `/dev/hvc0`, which supports modern resizing and flow control:
+
+1. **In your QEMU command**, replace `-serial stdio` (or `-nographic`) with:
+   ```bash
+   -nographic -serial none -device virtio-serial -chardev stdio,id=con0,mux=on -device virtconsole,chardev=con0 -mon chardev=con0
+   ```
+2. **In the kernel parameters (`-append`)**, change `console=ttyS0` to:
+   ```bash
+   console=hvc0
+   ```
+
+---
+
+### 3. Force `TERM` and `COLUMNS` / `LINES` variables before starting `reedline`
+Sometimes `crossterm` / `reedline` ignores `stty` if the environment variables or `$TERM` are not exported in the parent process before entering raw mode:
+
+```bash
+export TERM=xterm-256color
+export COLUMNS=80
+export LINES=55
+stty rows 55 cols 80
+brush
+```
+
+---
+
+### 4. Connect via SSH or `socat` in raw mode (if using `-nographic`)
+When you run `-nographic` directly in your terminal, QEMU leaves echo and line processing enabled on your host machine, which corrupts `reedline`'s `\e[6n` escape sequences.
+
+* **Option A (SSH):** If you have networking in QEMU (e.g., `-nic user,hostfwd=tcp::2222-:22`), connect via `ssh -p 2222 root@localhost`. SSH allocates a proper PTY and `reedline` will work 100% out of the box.
+* **Option B (`socat` with PTY):** Launch QEMU with `-serial pty` (QEMU will print something like `char device redirected to /dev/pts/4`) and connect from another host terminal with:
+  ```bash
+  socat -,raw,echo=0 /dev/pts/4
+  ```
+
