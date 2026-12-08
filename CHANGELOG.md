@@ -1,5 +1,12 @@
 # Changelog
 
+## uutils-extra
+
+### [0.5.4] - 2026-12-08
+- Improved Kvi. Implemented shortcuts and improved performance in Visual mode.
+
+
+
 ## images
 
 ### [0.5.2] - 2026-12-07

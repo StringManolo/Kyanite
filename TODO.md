@@ -39,6 +39,7 @@ echoke -flusho -extproc
 - Add some cron like job to autopdate/upgrade
 - Add updates to core images, like Alpine Kernel LTS for x86 (currently image has to be rebuilt from scratch, do there is no update support outside of the rootfs)
 - VPN integration (Specially for rootfs  something similar to whonix -in concept- can be done without that much enginerring for sure)
+- Very big security Audit on Kvi and other uutils-extra (Current bins are very basic, need to wait for robust impls before full audit)
 
 ### Quality Of Life
 - Add better logs to init (translate to english too)
@@ -71,7 +72,9 @@ echoke -flusho -extproc
 - Check to compress libqemu.so if its not already (its 30MB)
 - Add test results to docu
 - Add users (no solo root. https://github.com/uutils/shadow/tree/main looks promising for a Rust implementation with good roadmap and maintenance)
-
+- ~~Improve Kvi visual mode~~
+- Improve copy paste in Kyanite Android
+- Start hardwork on uutils-extra
 
 ### Dev QOL
 - Cache coreutils to don't have to recompile every time if hash matches, if it dosn't updates the cache with new version. (use lastest stable version, not dev source)
@@ -181,7 +184,7 @@ echoke -flusho -extproc
 - `find`
 - `ps`
 - `sed`
-- `kvi` (Kyanite Vi)
+- ~~`kvi` (Kyanite Vi)~~
 
 > This packages are in https://github.com/stringmanolo/uutils-extra developed and mantained by StringManolo to supply core functionality to Kyanite
 
