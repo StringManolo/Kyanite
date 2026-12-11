@@ -63,6 +63,7 @@ hint: install it with: kpkg add ncurses-bin
 - ~~kpkg error when manually cancelling a software install: /var/lib/kpkg/lock~~
 - Full kernel in user space (middleground between proot and qemu)
 - Full system running in browser (currently investigating) so users watching the repo can test/use the system without installing
+- Improve proot-firewall performance. Maybe ship 2 proots
 
 ### Security
 - Improve all files 1 by 1.
