@@ -354,7 +354,11 @@ fn http_get(url: &str, limit: u64) -> Res<Vec<u8>> {
 /// Descarga en streaming a un fichero, verificando tamano y SHA256 antes de dejarlo en su sitio.
 fn download_verified(url: &str, path: &Path, want_size: u64, want_sha: &str) -> Res<()> {
     let limit = if want_size > 0 { want_size } else { MAX_DEB };
-    let resp = agent().get(url).call()?;
+    //let resp = agent().get(url).call()?; // DNS BUG HERE ?????
+    let resp = agent().get(url).call().map_err(|e| {
+        eprintln!("[DEBUG ureq] {:#?}", e);
+        e
+    })?;
     let mut reader = resp.into_reader().take(limit + 1);
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

@@ -11,7 +11,9 @@ use std::error::Error;
 use std::fs;
 use std::convert::TryInto;
 use std::io::{self, IsTerminal, Read, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::fd::{AsRawFd, BorrowedFd};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::process::CommandExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -21,6 +23,8 @@ use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha384, Sha512};
 use tar::EntryType;
 use xz2::read::XzDecoder;
+use rustix::fs::{fchmod, flock, fstat, ftruncate, open, FileType, FlockOperation, Mode, OFlags};
+use rustix::io::{fcntl_getfd, fcntl_setfd, FdFlags};
 
 use ed25519_dalek::{Signature, VerifyingKey};
 use rsa::traits::PublicKeyParts;
@@ -30,7 +34,7 @@ mod safe_fs;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-const VERSION: &str = "0.5.2";
+const VERSION: &str = "0.5.3";
 const DEFAULT_MIRROR: &str = "https://deb.debian.org/debian";
 const DEFAULT_SUITE: &str = "stable";
 const COMPONENT: &str = "main";
@@ -874,33 +878,136 @@ fn load_owners(ctx: &Ctx, db: &Db) -> HashMap<String, String> {
 }
 
 struct Lock {
-    path: PathBuf,
+    file: fs::File,
 }
 
 impl Lock {
     fn acquire(ctx: &Ctx) -> Res<Lock> {
         let dir = ctx.db_dir();
         fs::create_dir_all(&dir)?;
+
         let path = dir.join("lock");
-        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(mut f) => {
-                let _ = writeln!(f, "{}", std::process::id());
-                Ok(Lock { path })
-            }
-            Err(e) => Err(format!(
-                "cannot take lock {} ({}). Is another kpkg running? If not, delete that file.",
-                path.display(),
-                e
-            )
-            .into()),
+
+        let fd = open(
+            &path,
+            OFlags::RDWR
+                | OFlags::CREATE
+                | OFlags::CLOEXEC
+                | OFlags::NOFOLLOW,
+            Mode::RUSR | Mode::WUSR,
+        )
+        .map_err(|e| {
+            format!("cannot open lock {}: {}", path.display(), e)
+        })?;
+
+        let file = fs::File::from(fd);
+
+        let meta = file.metadata()?;
+        if !meta.is_file() {
+            return Err(format!("invalid lock file: {}", path.display()).into());
         }
+        if meta.uid() != unsafe { libc::geteuid() } {
+            return Err(format!(
+                "lock file has wrong owner: {}",
+                path.display()
+            )
+            .into());
+        }
+
+        // flock ANTES de fchmod: no modificar los permisos de un
+        // fichero que otra instancia pudiera estar usando.
+        flock(&file, FlockOperation::NonBlockingLockExclusive)
+            .map_err(|e| {
+                format!(
+                    "cannot acquire lock {}: another kpkg operation may be running ({})",
+                    path.display(),
+                    e
+                )
+            })?;
+
+        // Permisos estrictos y truncado para no dejar restos. El
+        // fichero puede persistir indefinidamente: lo que protege
+        // es flock, no su existencia.
+        fchmod(&file, Mode::RUSR | Mode::WUSR)?;
+        let _ = ftruncate(&file, 0);
+
+        Ok(Lock { file })
     }
 }
 
-impl Drop for Lock {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
+/// Run a child process while inheriting the existing lock descriptor.
+fn status_with_lock(
+    cmd: &mut Command,
+    lock: &Lock,
+) -> Res<std::process::ExitStatus> {
+    let fd = lock.file.as_raw_fd();
+
+    cmd.env("KPKG_LOCK_FD", fd.to_string());
+
+    unsafe {
+        cmd.pre_exec(move || {
+            let borrowed = BorrowedFd::borrow_raw(fd);
+
+            let mut flags = fcntl_getfd(&borrowed)
+                .map_err(std::io::Error::from)?;
+
+            flags.remove(FdFlags::CLOEXEC);
+
+            fcntl_setfd(&borrowed, flags)
+                .map_err(std::io::Error::from)?;
+
+            Ok(())
+        });
     }
+
+    Ok(cmd.status()?)
+}
+
+/// Verify the descriptor inherited by the staged kpkg.
+fn validate_inherited_lock(ctx: &Ctx) -> Res<()> {
+    let raw = env::var("KPKG_LOCK_FD")
+        .map_err(|_| "missing inherited kpkg lock descriptor")?;
+
+    let fd = raw.parse::<i32>()
+        .map_err(|_| "invalid inherited kpkg lock descriptor")?;
+
+    // Validar que el fd está abierto ANTES de construir BorrowedFd:
+    // borrow_raw exige un fd válido y KPKG_LOCK_FD es controlable por
+    // quien invoque el proceso. rustix no acepta i32 crudos, así que
+    // libc::fcntl(F_GETFD) es la única comprobación segura.
+    let rc = unsafe { libc::fcntl(fd, libc::F_GETFD) };
+    if rc == -1 {
+        return Err("invalid inherited kpkg lock descriptor".into());
+    }
+
+    let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
+
+    let inherited_st = fstat(&borrowed)?;
+    let lock_st = fs::symlink_metadata(ctx.db_dir().join("lock"))?;
+
+    let inherited_type = FileType::from_raw_mode(inherited_st.st_mode);
+    if !inherited_type.is_file()
+        || u64::from(inherited_st.st_dev) != lock_st.dev()
+        || u64::from(inherited_st.st_ino) != lock_st.ino()
+    {
+        return Err(
+            "inherited descriptor does not reference the kpkg lock".into()
+        );
+    }
+
+    // The parent and child share the same open-file description.
+    flock(
+        &borrowed,
+        FlockOperation::NonBlockingLockExclusive,
+    )
+    .map_err(|e| format!("inherited kpkg lock is invalid: {}", e))?;
+
+    // Prevent further child processes from inheriting this descriptor.
+    let mut flags = fcntl_getfd(&borrowed)?;
+    flags.insert(FdFlags::CLOEXEC);
+    fcntl_setfd(&borrowed, flags)?;
+
+    Ok(())
 }
 
 // ============================================================
@@ -2497,7 +2604,7 @@ fn cmd_add(ctx: &Ctx, names: &[String], reinstall: bool) -> Res<()> {
 fn cmd_upgrade(ctx: &Ctx) -> Res<()> {
     let _lock = Lock::acquire(ctx)?;
     // 1) sistema base de Kyanite (si 'update' encontro una release nueva)
-    base_upgrade(ctx)?;
+    base_upgrade(ctx, &_lock)?;
     // 2) paquetes
     let idx = load_index(ctx)?;
     let db = load_db(ctx)?;
@@ -3476,7 +3583,7 @@ fn base_download(ctx: &Ctx, tag: &str) -> Res<PathBuf> {
     Ok(stage)
 }
 
-fn base_upgrade(ctx: &Ctx) -> Res<()> {
+fn base_upgrade(ctx: &Ctx, lock: &Lock) -> Res<()> {
     let tag = match fs::read_to_string(ctx.base_pending_path()) {
         Ok(t) => t.trim().to_string(),
         Err(_) => return Ok(()),
@@ -3521,7 +3628,7 @@ fn base_upgrade(ctx: &Ctx) -> Res<()> {
             cmd.arg("--force");
         }
         cmd.arg("base-apply").arg(&stage);
-        match cmd.status() {
+        match status_with_lock(&mut cmd, lock) {
             Ok(st) => outcome = Some(st.success()),
             Err(e) => println!("[!] could not run the new kpkg ({}); applying with this version", e),
         }
@@ -4188,10 +4295,24 @@ fn run() -> Res<()> {
         "base" => cmd_base_status(&ctx),
         // interno: lo invoca `kpkg upgrade` con el kpkg NUEVO ya verificado (el lock ya esta tomado)
         "base-apply" => {
-            if !ctx.db_dir().join("lock").exists() {
-                return Err("base-apply is internal; use 'kpkg upgrade'".into());
+            // Exigir el pending en AMBAS ramas: ni el fd heredado ni
+            // el lock legacy autorizan base-apply por sí solos.
+            if !ctx.base_pending_path().is_file() {
+                return Err(
+                    "base-apply is internal; use 'kpkg upgrade'".into()
+                );
             }
-            let stage = pos.get(0).ok_or("base-apply: missing staging directory")?;
+
+            let _legacy_lock = if env::var_os("KPKG_LOCK_FD").is_some() {
+                validate_inherited_lock(&ctx)?;
+                None
+            } else {
+                Some(Lock::acquire(&ctx)?)
+            };
+
+            let stage = pos.get(0)
+                .ok_or("base-apply: missing staging directory")?;
+
             base_apply(&ctx, Path::new(stage))
         }
         "help" => {
