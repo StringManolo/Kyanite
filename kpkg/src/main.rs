@@ -342,7 +342,12 @@ fn agent() -> ureq::Agent {
 
 /// Descarga a memoria con tope de tamano.
 fn http_get(url: &str, limit: u64) -> Res<Vec<u8>> {
-    let resp = agent().get(url).call()?;
+    let resp = agent().get(url).call().map_err(|e| {
+        eprintln!("[DEBUG ureq http_get] URL: {}", url);
+        eprintln!("[DEBUG ureq http_get] Error: {:#?}", e);
+        e
+    })?;
+    //let resp = agent().get(url).call()?;
     let mut buf: Vec<u8> = Vec::new();
     let n = resp.into_reader().take(limit + 1).read_to_end(&mut buf)?;
     if n as u64 > limit {
