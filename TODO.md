@@ -113,6 +113,7 @@ hint: install it with: kpkg add ncurses-bin
 - ~~Improve Kvi visual mode~~
 - Improve copy paste in Kyanite Android
 - Start hardwork on uutils-extra
+- Fix network problems on Qemu builds (started after touching the network for hardware images -the dchp-)
 
 ### Dev QOL
 - Cache coreutils to don't have to recompile every time if hash matches, if it dosn't updates the cache with new version. (use lastest stable version, not dev source)
