@@ -1,2 +1,5 @@
 depends gzip
 depends xz-utils
+
+[post-remove]
+symlink uutils-extra-multicall usr/bin/tar

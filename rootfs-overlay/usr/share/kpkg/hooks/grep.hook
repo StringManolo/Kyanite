@@ -1,0 +1,2 @@
+[post-remove]
+symlink uutils-extra-multicall usr/bin/grep

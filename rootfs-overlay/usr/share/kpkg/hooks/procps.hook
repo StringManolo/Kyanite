@@ -1,0 +1,4 @@
+[post-remove]
+symlink uutils-extra-multicall usr/bin/ps
+symlink uutils-extra-multicall usr/bin/pgrep
+symlink uutils-extra-multicall usr/bin/pkill
