@@ -70,15 +70,15 @@ hint: install it with: kpkg add ncurses-bin
 - ~~Make sure last security patches of kpkg overide stable~~
 - ~~Add opengpg check of signatures pre https~~
 - ~~PRIORITY Add autopdate from nightly realeases created from github actions (only when a core component updates) (check how to automatize to rebuild on security related updates of any of the sofware) (download the tarball, readchangelogs or missmatched sha, and replace)~~
-- Balance between using musl static vs glib dinamic for shiped bins
+- ~~Balance between using musl static vs glib dinamic for shiped bins~~
 - Check for new features
 - Add user, roles, etc for PC images (by default is root user)
 - ~~Avoid supply chain attacks to access repo secrets on all 3 repos~~ (mitigated in Kyanite by pinning. More work can be done to avoid very advanced supply chain attacks).
 - Add a first party scan tool for the code and other issues
-- Add some cron like job to autopdate/upgrade
+- ~~Add some cron like job to autopdate/upgrade~~ (Actions covered, need more coverage)
 - Add updates to core images, like Alpine Kernel LTS for x86 (currently image has to be rebuilt from scratch, do there is no update support outside of the rootfs)
-- VPN integration (Specially for rootfs  something similar to whonix -in concept- can be done without that much enginerring for sure)
-- Very big security Audit on Kvi and other uutils-extra (Current bins are very basic, need to wait for robust impls before full audit)
+- VPN integration (Specially for rootfs  something similar to whonix -in concept- can be done without that much engineering for sure)
+- Very big security Audit on Kvi and other uutils-extra (~~Current bins are very basic,~~ need to wait for robust impls before full audit)
 
 ### Quality Of Life
 - Add better logs to init (translate to english too)
@@ -93,12 +93,12 @@ hint: install it with: kpkg add ncurses-bin
 - Missing basics: ~~find, grep, which, wait~~, getconf, pthread?, ~~sed, file, command~~, nc
 - Basics are being made here: https://github.com/StringManolo/uutils-extra ~~(IMPORTANT: Include them in the workflow to ship right arch into rootfs)~~
 - Recycle bin
-- Fix KyaniteAndroid defaults to autoinstall and autostart the system by default in the first run (after apk install), to help non tech users. (triggrer autoupdate permisions before first update, so autoupdate works by default after installing)
-- System and normal, should be defaults in settings
+- ~~Fix KyaniteAndroid defaults to autoinstall and autostart the system by default in the first run (after apk install), to help non tech users. (triggrer autoupdate permisions before first update, so autoupdate works by default after installing)~~
+- ~~System and normal, should be defaults in settings~~
 - CloudBackups
 - Remove spanish from init and build workflow
 - Add openrc and needed hooks
-- Swap Kernel + Check Rufus installs
+- Swap Kernel for custom impl + Check Rufus installs (big work)
 - Patch apps that work but they think they don't like nmap (using hooks)
 - Include support for X11?
 - ~~Test different vimrc configs and themes (exclude from vim-tiny?)~~
@@ -108,13 +108,13 @@ hint: install it with: kpkg add ncurses-bin
 - ~~Add hints for missing commands~~
 - ~~Full KyaniteAndroid translation to the 4 supported languages)~~ 
 - Basic GUI for PC users of the Hardware image
-- Check to compress libqemu.so if its not already (its 30MB)
-- Add test results to docu
+- ~~Check to compress libqemu.so (its 30MB)~~
+- Add test results of hw and virt images directly to docu (document)
 - Add users (no solo root. https://github.com/uutils/shadow/tree/main looks promising for a Rust implementation with good roadmap and maintenance)
 - ~~Improve Kvi visual mode~~
-- Improve copy paste in Kyanite Android
-- Start hardwork on uutils-extra
-- Fix network problems on Qemu builds (started after touching the network for hardware images -the dchp-)
+- ~~Improve copy paste in Kyanite Android~~ (fix termux keyboard bug and PR upstream)
+- ~~Start hardwork on uutils-extra~~
+- Fix network problems on Qemu builds (started after touching the network for hardware images -the dchp-) (Problem is found and related to hostname, makin a fix)
 
 ### Dev QOL
 - Cache coreutils to don't have to recompile every time if hash matches, if it dosn't updates the cache with new version. (use lastest stable version, not dev source)
@@ -152,7 +152,7 @@ hint: install it with: kpkg add ncurses-bin
 - Webpage (githubpages and stringmanolo.qzz.io as a download webpage)
 - Demo video
 - ~~Sign the apk~~
-- Fix fastlane and apk to playstore (paid)
+- Fix fastlane and apk to playstore (paid) (need a new repo with changes to support new API)
 - Apk to fdroid free
 - Keep working on Kyanite Black
 
