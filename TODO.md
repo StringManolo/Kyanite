@@ -141,6 +141,7 @@ hint: install it with: kpkg add ncurses-bin
 ### Visuals and Experience
 - Add welcome.txt in /root
 - Add manual.txt in different languages in /root
+- Allow wallpapers as terminal background
 
 
 ### Documentation
