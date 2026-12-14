@@ -62,7 +62,7 @@ hint: install it with: kpkg add ncurses-bin
 - Sometimes the terminal insters a line break randomly when pressing a key. (This is a problem either with brush, or with the init system. Should find how to reproduce the bug and swap brush for bash to check where the problem is at) UPDATE: Need to reproduce in Redmi Note 14. UPDATE2: Also replicable on Huawei using set -e or bash sehbang, or similar. I didn't full locate the problem yet cuz its not first priority bug atm.
 - ~~kpkg error when manually cancelling a software install: /var/lib/kpkg/lock~~
 - Full kernel in user space (middleground between proot and qemu)
-- Full system running in browser (currently investigating) so users watching the repo can test/use the system without installing
+- ~~Full system running in browser (currently investigating) so users watching the repo can test/use the system without installing~~ Working, needs a bit of more nice touches and improve performance. Currently is kinda shit, very slow, slow internet, slow unzip of files, ugly UI. etc. Its not a good DEMO. When everything fixed, then add docu to Kyanite README.md
 - Improve proot-firewall performance. Maybe ship 2 proots
 
 ### Security

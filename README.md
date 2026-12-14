@@ -5,7 +5,6 @@
 Kyanite is a small Linux system that is easy to carry and easy to use. Its core tools are written in Rust, a programming language that helps avoid many common memory bugs. You can install thousands of extra programs from Debian with a single command.
 
 ![Kyanite login screen](docs/screenshot.png)
-
 [![Build Kyanite Rootfs](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml/badge.svg)](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml)
 
 ## In short
@@ -19,6 +18,12 @@ Kyanite is a small Linux system that is easy to carry and easy to use. Its core 
 New to Linux? The [glossary](docs/glossary.md) explains the technical words used here.
 
 ## Get Kyanite
+
+### On Browser
+
+A special demo of Kyanite running directly in your web browser.
+
+[**Try Kyanite in your browser**](https://unkernel-kyanite.netlify.app) · [Documentation](docs/unkernel-kyanite.md)
 
 ### On Android (easiest)
 
@@ -76,8 +81,8 @@ The [usage guide](docs/usage.md) and the [kpkg guide](docs/kpkg.md) have more ex
 | [uutils coreutils](https://github.com/uutils/coreutils) | Everyday commands such as `ls` and `cp`, written in Rust |
 | `kpkg` | The package manager: installs and removes programs from Debian |
 | glibc runtime | Lets Debian programs run |
-| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | A lightweight Vim-style text editor |  
-  
+| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | A lightweight Vim-style text editor |
+
 Want to know how the pieces fit together? Read the [architecture guide](docs/architecture.md).
 
 ## Documentation
@@ -92,6 +97,7 @@ Want to know how the pieces fit together? Read the [architecture guide](docs/arc
 | [Package manager (`kpkg`)](docs/kpkg.md) | Commands, options and package management |
 | [Package hooks](docs/package-hooks.md) | How Kyanite configures packages |
 | [Architecture](docs/architecture.md) | Components and system design |
+| [UnkernelKyanite](docs/unkernel-kyanite.md) | Running Kyanite in a browser: architecture, Wisp networking, Cloudflare quotas and browser limitations |
 | [Development](docs/development.md) | Building and working on the source |
 | [Releases](docs/releases.md) | Versioning and release process |
 | [Known limitations](docs/limitations.md) | Current compatibility notes and technical limitations |
