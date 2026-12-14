@@ -4,7 +4,7 @@
 
 Kyanite es un pequeño sistema Linux, fácil de transportar y de usar. Sus herramientas principales están escritas en Rust, un lenguaje de programación que ayuda a evitar muchos errores habituales de memoria. Puedes instalar miles de programas adicionales desde Debian con un solo comando.
 
-![Pantalla de inicio de sesión de Kyanite](docs/es/screenshot.png)
+![Pantalla de inicio de sesión de Kyanite](docs/screenshot.png)
 [![Compilación de Kyanite Rootfs](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml/badge.svg)](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml)
 
 ## En pocas palabras

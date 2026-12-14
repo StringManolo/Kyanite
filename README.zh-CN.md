@@ -4,7 +4,7 @@
 
 Kyanite 是一个小巧、便于携带和使用的 Linux 系统。它的核心工具使用 Rust 编写；Rust 有助于避免许多常见的内存错误。你只需一条命令，就可以从 Debian 软件仓库安装数千种额外程序。
 
-![Kyanite 登录界面](docs/zh-CN/screenshot.png)
+![Kyanite 登录界面](docs/screenshot.png)
 [![构建 Kyanite 根文件系统](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml/badge.svg)](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml)
 
 ## 简介
