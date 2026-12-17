@@ -31,6 +31,10 @@ kpkg info curl
 | `kpkg cache clean` | Remove cached package archives |
 | `kpkg cache size` | Show cache usage |
 | `kpkg base` | Show the Kyanite base version and pending update information |
+| `kpkg depends <pkg>...` | Show dependencies |
+| `kpkg rdepends <pkg>...` | Show which installed packages require it |
+| `kpkg version` | Show installed packages that can be upgraded |
+| `kpkg clean` | Same as `kpkg cache clean` |
 
 `kpkg info` supports additional file and dependency queries:
 
@@ -80,6 +84,9 @@ alias apt='KPKG_SYNTAX=apt kpkg'
 | `--suite <name>` | Set the Debian suite; defaults to `stable` |
 | `--keyring <file>` | Use a specified OpenPGP keyring |
 | `--no-security` | Disable the `<suite>-security` repository |
+| `-V`, `--version` | Show the `kpkg` version |
+
+Set `KPKG_DEBUG=1` to print details about OpenPGP keys and signature verification.
 
 ## Repositories and package selection
 
@@ -102,7 +109,7 @@ Kyanite uses declarative hooks for package setup. Read the [package hooks guide]
 
 ## Package state and cache
 
-Package-manager state is stored in `/var/lib/kpkg`. Downloaded `.deb` files are cached in `/var/cache/kpkg/pkgs`.
+Package-manager state is stored in `/var/lib/kpkg`. Downloaded `.deb` files are cached in `/var/cache/kpkg/pkgs`. Packages cannot write to the database or to the hook directories. A lock prevents two `kpkg` runs at once, and it is released automatically if `kpkg` is interrupted.
 
 Packages included in the base root filesystem are listed in `/etc/kpkg/assume-installed` so that `kpkg` does not install them again.
 

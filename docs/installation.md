@@ -169,7 +169,7 @@ curl -LO https://github.com/StringManolo/Kyanite/releases/latest/download/kyanit
 curl -LO https://github.com/StringManolo/Kyanite/releases/latest/download/kyanite-rootfs-$ARCH.tar.xz.sha256
 sha256sum -c kyanite-rootfs-$ARCH.tar.xz.sha256
 proot-distro install ./kyanite-rootfs-$ARCH.tar.xz --name kyanite
-proot-distro login kyanite
+proot-distro login kyanite --isolated --fix-low-ports
 ```
 
 To get the `kyanite` command by hand:
@@ -178,9 +178,9 @@ To get the `kyanite` command by hand:
 cat > "$PREFIX/bin/kyanite" <<LAUNCHER
 #!$PREFIX/bin/sh
 if [ "\$#" -eq 0 ]; then
-  exec proot-distro login kyanite
+  exec proot-distro login kyanite --isolated --fix-low-ports
 else
-  exec proot-distro login kyanite -- "\$@"
+  exec proot-distro login kyanite --isolated --fix-low-ports -- "\$@"
 fi
 LAUNCHER
 chmod 755 "$PREFIX/bin/kyanite"
@@ -227,6 +227,6 @@ docker run --rm -it kyanite /bin/sh -l
 
 ## Startup behavior
 
-`/bin/sh` is a symlink to `/sbin/init`. When the launcher starts `/bin/sh`, Kyanite init starts Brush as an interactive login shell.
+`/bin/sh` is a symlink to `/sbin/init`. When the launcher starts `/bin/sh`, Kyanite init starts Brush as an interactive login shell. When a program calls `sh -c`, runs a script or pipes commands into `sh`, init hands them directly to Brush, so scripts behave as expected.
 
 For more about the shell and login environment, see the [usage guide](usage.md).

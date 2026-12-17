@@ -18,6 +18,25 @@ Local hook overrides are stored in:
 /etc/kpkg/hooks.d/
 ```
 
+A local hook replaces the whole system hook of the same package. Packages cannot write to either directory.
+
+## File format
+
+Dependency lines go first, followed by one section per stage. Each section has one action per line. Lines starting with `#` are comments.
+
+```text
+depends ncurses-term
+ignore-depends debconf
+
+[post-install]
+symlink vim.basic usr/bin/vim
+
+[post-remove]
+symlink kvi-wrapper usr/bin/vim
+```
+
+The stages are `pre-install`, `post-install`, `pre-remove` and `post-remove`.
+
 ## Supported actions
 
 The hook engine currently provides a closed set of actions:
@@ -29,6 +48,18 @@ The hook engine currently provides a closed set of actions:
 - `remove`
 - `chmod`
 - `builtin`
+
+| Action | Arguments |
+| --- | --- |
+| `mkdir` | `PATH [MODE]` |
+| `symlink` | `TARGET PATH` (creates or replaces) |
+| `link-default` | `TARGET PATH` (only if `PATH` does not exist) |
+| `copy-default` | `SOURCE PATH` (only if `PATH` does not exist) |
+| `remove` | `PATH` (never a directory) |
+| `chmod` | `MODE PATH` (no setuid, setgid or sticky bits) |
+| `builtin` | `update-ca-certificates` |
+
+Paths are relative to the root filesystem.
 
 Hooks can also add or ignore dependencies.
 
@@ -43,6 +74,14 @@ The `ca-certificates` package uses native Kyanite functionality to rebuild:
 ```
 
 The `curl` hook adds a dependency on `ca-certificates`, so the certificate bundle is available when curl is installed.
+
+## Restoring base commands
+
+Some Debian packages (`findutils`, `grep`, `sed`, `procps`, `tar`, `util-linux`, `xxd`) replace commands that Kyanite provides through `uutils-extra`. Their `post-remove` hooks restore the links when you remove the package.
+
+## Editor commands
+
+The `vim` hook points `vi`, `vim`, `ex` and `view` to Debian's Vim after installation, and back to `kvi` after removal.
 
 ## Re-running hooks
 

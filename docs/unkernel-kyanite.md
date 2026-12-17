@@ -13,6 +13,17 @@ At a high level, the environment consists of:
 
 The exact browser-side runtime, filesystem implementation, and persistence behavior depend on the UnkernelKyanite frontend build. Do not assume that browser storage is a permanent disk or that browser execution has the same privileges as a normal Linux host.
 
+## Inside the image
+
+The browser runs a real Linux kernel compiled to WebAssembly ([Unkernel](https://github.com/StringManolo/UnkernelKyanite)), with an AArch64 Kyanite root filesystem.
+
+- The image (EROFS) is built from the latest Kyanite release. The build checks its SHA256 checksum and Ed25519 signature; a release without them is used with a warning.
+- PID 1 is `kw-init` (BusyBox init), not `kyanite-init`. `/bin/sh` still hands scripts and interactive shells to Brush.
+- The only user is `root`.
+- The workflow `generate-unkernel-rootfs.yml` runs manually and every Monday. `deploy-web.yml` publishes the web page to Netlify.
+
+See the [image documentation](https://github.com/StringManolo/UnkernelKyanite/blob/main/guest/distro/kyanite/README.md) to build it yourself.
+
 ## Internet access
 
 The Wisp relay provides outbound **TCP** connectivity. The browser connects to the Worker using WebSocket; the Worker opens the destination TCP connection.

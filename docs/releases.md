@@ -46,7 +46,7 @@ For user-side verification, see [Verifying releases](../SECURITY.md#verifying-re
 When a release requires an operation that cannot be represented as a normal file update—for example, replacing a preinstalled package—add a section for the new version to:
 
 ```text
-rootfs-overlay/usr/share/kyanite/CHANGELOG
+rootfs-overlay/usr/kyanite/CHANGELOG
 ```
 
 The changelog describes the operations the updater can perform for these transitions.
@@ -60,6 +60,10 @@ v0.1.0-3-g1a2b3c4
 ```
 
 Development builds are not eligible for automatic base updates. The updater considers only `vX.Y.Z` release tags.
+
+## x86_64 images
+
+The bootable images are built by the manual workflow `build-image.yml` from the latest published x86_64 root filesystem. The published set is in the [`qemuTest` release](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest); `dev/realease-virt-and-hw-images-on-tag.sh` starts that build.
 
 ## Android application
 

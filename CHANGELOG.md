@@ -1,5 +1,18 @@
 # Changelog
 
+## rootfs
+
+### [0.6.1] - 2026-12-11
+- Fixed `top` and `htop`: their hooks (and the `procps` hook) now install `ncurses-term`.
+
+### [0.6.0] - 2026-12-11
+- Added hooks that restore the `uutils-extra` commands (`find`, `grep`, `sed`, `ps`, `pgrep`, `pkill`, `tar`, `dmesg`, `xxd`) when the Debian package that replaced them is removed.
+
+## uutils-extra
+
+### [0.2.0] - 2026-12-11
+- Rewrote several tools and added `tar`, `killall`, `pidof`, `watch` and `xxd`.
+
 ## uutils-extra
 
 ### [0.5.4] - 2026-12-08

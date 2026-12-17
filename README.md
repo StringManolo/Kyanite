@@ -10,7 +10,7 @@ Kyanite is a small Linux system that is easy to carry and easy to use. Its core 
 ## In short
 
 - **Small:** a compact base system, quick to download and start.
-- **Safer by design:** the init system, package manager, shell and core commands are written in Rust.
+- **Safer by design:** the init system, package manager, shell and core commands are written in Rust. The repository has had an [AI-assisted security audit](SECURITY.md#security-audit).
 - **Lots of software:** `kpkg` installs programs from Debian's repositories.
 - **Familiar:** common commands and an interactive shell, ready to use.
 - **Can Run as an app:** it does not replace your operating system. On Android it is a normal app; on Linux it runs inside a folder.
@@ -79,11 +79,16 @@ The [usage guide](docs/usage.md) and the [kpkg guide](docs/kpkg.md) have more ex
 | `kyanite-init` | Starts the system and opens the shell |
 | [Brush](https://github.com/reubeno/brush) | The shell: the program where you type commands |
 | [uutils coreutils](https://github.com/uutils/coreutils) | Everyday commands such as `ls` and `cp`, written in Rust |
+| [uutils-extra](https://github.com/StringManolo/uutils-extra) | More commands written in Rust, such as `find`, `grep`, `sed`, `ps`, `tar`, `file` and `free` |
 | `kpkg` | The package manager: installs and removes programs from Debian |
 | glibc runtime | Lets Debian programs run |
 | [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | A lightweight Vim-style text editor |
 
 Want to know how the pieces fit together? Read the [architecture guide](docs/architecture.md).
+
+## Desktop (work in progress)
+
+[KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) is a graphical desktop for Kyanite: Openbox plus a panel and wallpaper manager written in Rust. It is planned as an optional feature of the Android app and, later, of the images.
 
 ## Documentation
 

@@ -81,6 +81,16 @@ Wired Ethernet is configured automatically with DHCP at boot (address, route and
 
 The kernel option `kyanite.net=off` disables the automatic setup.
 
+### Known issue: DNS
+
+There is currently a DNS bug in the bootable images (the root filesystem archives are not affected). If names do not resolve (for example, `kpkg update` fails with `Dns Failed`), set a DNS server by hand:
+
+```sh
+echo 'nameserver 1.1.1.1' > /etc/resolv.conf
+```
+
+Use any DNS server you prefer. The network scripts rewrite this file, so you may need to repeat this.
+
 ### Wi-Fi
 
 Only in the hardware images (they include the firmware and the Wi-Fi tools). At boot, Kyanite connects by itself to a network you saved before, without delaying the boot.
@@ -88,7 +98,7 @@ Only in the hardware images (they include the firmware and the Wi-Fi tools). At 
 | Command | What it does |
 |---|---|
 | `kyanite-wifi scan` | List the networks in range |
-| `kyanite-wifi connect SSID [PASSWORD]` | Connect and remember the network. Without a password it asks for one if the network needs it (`--open` forces an open network) |
+| `kyanite-wifi connect SSID` | Connect and remember the network. It asks for the password if the network needs one (`--open` forces an open network). Passwords are not accepted as arguments |
 | `kyanite-wifi list` / `kyanite-wifi forget SSID` | Show the saved networks / forget one |
 | `kyanite-wifi status` | Connection state and addresses |
 | `kyanite-wifi country ES` | Regulatory country (two letters). It decides which channels can be used: set it if your network does not show up |
@@ -99,6 +109,7 @@ Only in the hardware images (they include the firmware and the Wi-Fi tools). At 
 - If a cable and Wi-Fi are both connected, the cable is preferred.
 - If the PC has several Wi-Fi interfaces, choose one with `-i IFACE`.
 - The kernel option `kyanite.wifi=off` disables the automatic connection at boot.
+- In a script, pass the password on standard input: `printf '%s\n' "$PASS" | kyanite-wifi connect SSID`.
 
 ### Not included
 

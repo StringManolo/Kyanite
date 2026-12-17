@@ -122,10 +122,10 @@ hint: install it with: kpkg add ncurses-bin
 ### Stability
 - ~~Test on Qemu~~
 - Test x86 (use proot on github actions to test??)
-- Test on udocker
+- Test on udocker (upload to web of docker containers to install with proot-distro)
 - ~~Test on proot distro (pr to termux distros?)~~ (Need docker versions on docker hub)
 - Test sh and env bash scripts (needs some thinking here about glue by default by allowing user to swap to bash, maybe a security warning with a list of options build into Kpkg)
-- /bin/sh points to the init directory. Any Debian package with #!/bin/sh would launch the init directory instead of a shell. That's why the MOTD runs its scripts with /bin/brush. A future solution is to have the init directory, if it's not PID 1, execute brush with the received arguments.
+- ~~/bin/sh points to the init directory. Any Debian package with #!/bin/sh would launch the init directory instead of a shell. That's why the MOTD runs its scripts with /bin/brush. A future solution is to have the init directory, if it's not PID 1, execute brush with the received arguments.~~
 - Program nightly releases when any core dependency updates (requires tracking of them all)
 - Add encrypted and compressedautomatic incremental backups (can be opt-out) and rollbacks with index and dates. (In the future integrate with third party backups)  
 
@@ -190,6 +190,8 @@ hint: install it with: kpkg add ncurses-bin
 - `sed`
 - `awk`
 - `tar`
+- `htop`
+- `top`
 - `gzip`
 - `gunzip`
 - `xz`
@@ -234,7 +236,7 @@ hint: install it with: kpkg add ncurses-bin
   - `gcc, make and family`
 
 ### Packages to valorate
-- Systemd / OpenRC / other (rust port / implementatiob more likely)
+- Systemd / OpenRC / other (rust port / implementation more likely)
 
 ### Advanced/Experimental
 - Reimplementation of proot / qemu in Rust for user mode Kyanite. (Improving performance, speed and emulation). Thinking about runtimes, or modifiying libc and other libs to use custom routes, this would give Kyanite native performance on Android no root

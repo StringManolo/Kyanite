@@ -9,14 +9,15 @@ This page collects current implementation details that may affect compatibility 
   - **Bootable x86_64 images** (virtual-machine disks, a hardware disk image and live ISOs). They include a Linux kernel and initramfs taken from Alpine (`lts`, or `virt` for the VM set), plus GRUB. See [x86_64 images](x86_64-images.md).
 - On the bootable images, the kernel, initramfs and kernel modules live outside the Kyanite base files. `kpkg upgrade` does not update them: a new image is needed.
 - The rootfs has been tested through [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android).
-- `proot-distro` and udocker still need further testing.
+- Termux users can install through `proot-distro` (see [Installation](installation.md#termux)). udocker still needs further testing.
 - On Android 8 and later, some files under `/proc` may not be readable by applications. Launchers may need to bind replacement files.
 
 ## x86_64 images
 
 - The installer has not been tested on real hardware yet. It can erase a whole disk.
 - Secure Boot is not supported: the bootloader and the kernel are not signed.
-- Only wired Ethernet is configured automatically (DHCP). Wi-Fi is not supported yet.
+- Wired Ethernet is configured automatically (DHCP). Wi-Fi is available only in the hardware images, and 802.1X networks are not set up.
+- There is currently a DNS bug in the bootable images. See [the workaround](x86_64-images.md#known-issue-dns).
 - Only the `root` user exists.
 - Kyanite's init does not read `/etc/fstab`, so swap and extra mount points are not available.
 - The images are built from the latest published release of the root filesystem, not from the current commit.
@@ -34,9 +35,7 @@ The native `update-ca-certificates` implementation generates `/etc/ssl/certs/ca-
 
 ## Shell and init behavior
 
-`/bin/sh` points to the Kyanite init executable. This is part of the current startup design. A package script that invokes `/bin/sh` may therefore interact with init rather than a conventional shell when run outside the expected startup path. The MOTD scripts are explicitly run with `/bin/brush`.
-
-Shell compatibility and the behavior of packages that assume a conventional `/bin/sh` are areas for further testing.
+`/bin/sh` points to the Kyanite init executable. Outside PID 1, init passes `sh -c`, scripts and piped commands directly to Brush. Brush is not identical to other shells, so scripts that depend on specific `dash` or `bash` behavior may need testing. The MOTD scripts run with `/bin/brush`.
 
 ## Security and isolation
 

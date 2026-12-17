@@ -25,6 +25,10 @@ This is the only reporting channel, and no response or fix times are promised.
 - Make package installation conservative: verified downloads, restricted extraction, no arbitrary code execution during installation.
 - Authenticate everything that reaches the system: repository metadata (OpenPGP) and base-system updates (Ed25519).
 
+## Security audit
+
+The whole repository was audited with Claude Opus 5.5 and ChatGPT 6.1 (Terra and Sol), all at high reasoning effort, and the vulnerabilities found were fixed. This was an AI-assisted audit.
+
 ## Threat model
 
 Kyanite runs in two kinds of environments. Their security properties are very different.
@@ -73,7 +77,8 @@ Extraction:
 Operation:
 
 - No maintainer scripts (`preinst`, `postinst`, `prerm`, `postrm`) are executed.
-- A lock file prevents concurrent `kpkg` runs from corrupting the database.
+- An `flock()` lock prevents concurrent `kpkg` runs from corrupting the database. The kernel releases it if `kpkg` crashes or is killed.
+- Packages cannot write to the hook directories (`/usr/share/kpkg/hooks`, `/etc/kpkg/hooks.d`) or to the package database (`/var/lib/kpkg`).
 - `kpkg audit` compares every installed file against the SHA256 recorded at install time and reports modified (`M`) or deleted (`D`) files.
 
 Hooks:
@@ -91,6 +96,7 @@ Base system updates:
 
 Root filesystem (`build-rootfs.yml`):
 
+- GitHub Actions are pinned to commit SHAs, and Dependabot proposes their updates.
 - The Ed25519 signature of the checksum is generated only for `vX.Y.Z` release tags. Archives from other builds are neither signed nor updatable.
 
 Bootable images (`build-image.yml`, manual):
@@ -98,6 +104,10 @@ Bootable images (`build-image.yml`, manual):
 - The images are built from the latest published release of the x86_64 root filesystem, not from the current commit. The workflow checks the `.sha256` of that archive, but it does not verify the Ed25519 signature, and if the `.sha256` file is missing it only prints a warning and continues.
 - The kernel, initramfs, modules and firmware are installed with Alpine's `apk`, which verifies packages with Alpine's signing keys. Kyanite does not pin or review those packages.
 - The published image files (`.img`, `.vdi`, `.vmdk`, `.iso`) do not have a checksum or signature of their own yet.
+
+## AI completion in `kvi`
+
+The root filesystem configures `kvi` with a completion service run by the project (`kvi-ai.netlify.app`) and a free public key exported by `.bashrc`. Automatic suggestions are off (`ai_auto=off`). When you ask for a completion, or turn suggestions on, text from the file you are editing is sent to that service. To use another provider, edit `~/.kvi/config`.
 
 ## Known limitations
 
@@ -120,10 +130,9 @@ These are known gaps, tracked in the project roadmap.
 | The base-update signing key lives in a GitHub Actions secret | Someone who compromises the repository's workflows or secrets can sign a malicious release | Open |
 | First installation trusts the downloaded rootfs | `/etc/kpkg/kyanite-release.pub` and the Debian keyring are part of the rootfs, so the first download is trusted via HTTPS and the `.sha256`/`.sig` files | By design |
 | Base updates have no automatic rollback | They are idempotent and resumable, but a bad release must be fixed by a newer one | Open |
-| Hooks cover only the packages that have one | Other packages that need setup may be left unconfigured; a package can also ship a file at a hook path, like any other file | Open |
+| Hooks cover only the packages that have one | Other packages that need setup may be left unconfigured | Open |
 | Maintainer scripts are not executed | Not a vulnerability by itself, but packages may be left unconfigured | By design |
 | `/etc/kpkg/assume-installed` is trusted | Anyone who can write the file can make `kpkg` skip dependencies | By design |
-| Not all files of the rootfs have been audited yet | Unknown issues may remain | Planned |
 | Preinstalled components (statically linked musl binaries, `libc6`, `kvi`, ...) are not updated by `kpkg upgrade` | Fixes for bundled components require a new signed rootfs release | Mitigated (base updates), but a release must be published |
 
 ## Supported versions

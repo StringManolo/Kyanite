@@ -14,18 +14,23 @@ It targets:
 
 - `aarch64-unknown-linux-musl`
 - `x86_64-unknown-linux-musl`
+- `armv7-unknown-linux-musleabihf`
 
 At a high level, the workflow:
 
 1. Computes the version with `git describe --tags --always`.
 2. Builds Kyanite init and `kpkg` with Cargo.
 3. Builds Brush and uutils coreutils for the musl targets.
-4. Assembles the root filesystem.
-5. Adds the runtime libraries and supporting packages.
-6. Applies `rootfs-overlay/`.
-7. Generates the base manifest.
-8. Creates the compressed archive and SHA256 checksum.
-9. Signs the checksum for release builds.
+4. Fetches and tests the Debian archive keyring.
+5. Assembles the root filesystem and adds the latest `uutils-extra` release.
+6. Adds the glibc runtime (`tools/`).
+7. Applies `rootfs-overlay/`.
+8. Precomputes the missing-command hints (`tools/generate-command-hints.sh`).
+9. Generates the base manifest.
+10. Creates the compressed archive and SHA256 checksum.
+11. Signs the checksum for release builds.
+
+It runs on pushes to `main`, on `vX.Y.Z` tags and manually.
 
 ## Build prerequisites
 
@@ -35,6 +40,7 @@ The currently documented local prerequisites are:
 - The required Rust musl targets
 - `musl-tools`
 - `gcc-aarch64-linux-gnu` for aarch64 cross-compilation
+- `gcc-arm-linux-gnueabihf` for armv7 cross-compilation
 
 Check the workflow for any additional tools or packages needed by the current build.
 
@@ -49,6 +55,10 @@ When modifying the overlay, check file paths, permissions and how the changes in
 Use a disposable root filesystem when testing changes.
 
 For package-manager work, test the relevant installation, upgrade, removal, repair, configuration and audit paths. For base-update work, test both unmodified files and files changed by the user.
+
+## GitHub Actions
+
+Actions are pinned to commit SHAs (`dev/pin-actions.py` helps with this), and Dependabot proposes updates.
 
 ## Version labels
 

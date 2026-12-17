@@ -10,6 +10,7 @@ The preinstalled Rust components are statically linked against musl:
 - `kpkg`
 - Brush
 - uutils coreutils
+- uutils-extra
 
 The root filesystem also includes a glibc runtime for dynamically linked Debian packages.
 
@@ -22,6 +23,8 @@ The basic startup flow is:
 3. `/bin/sh` points to `/sbin/init`.
 4. Kyanite init configures the terminal and starts Brush as a login shell.
 5. Init reaps orphaned processes and exits when the shell exits.
+
+When `/bin/sh` is called by a program (`sh -c`, a script or piped commands) and init is not PID 1, it does not start a session: it replaces itself with Brush and passes the arguments on.
 
 Init runs as PID 1 inside the Kyanite environment.
 
@@ -47,6 +50,7 @@ The live ISO boots a different initramfs that finds the medium, loads the root f
 | `kyanite-init` | PID 1, shell startup, terminal and job control, orphan reaping |
 | Brush | Interactive shell |
 | uutils coreutils | Common command-line utilities |
+| [uutils-extra](https://github.com/StringManolo/uutils-extra) | Utilities missing from coreutils, such as `find`, `grep`, `sed`, `ps`, `tar` and `file`, in one multicall binary |
 | `kpkg` | Package indexes, dependency resolution, package installation and base updates |
 | glibc runtime | Runtime support for Debian packages |
 | `kvi` | Lightweight vi-style editor from [uutils-extra](https://github.com/StringManolo/uutils-extra). `vi`, `vim`, `ex` and `view` point to it through `kvi-wrapper`; installing Debian's `vim` replaces them |

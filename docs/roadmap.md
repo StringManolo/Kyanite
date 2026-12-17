@@ -19,9 +19,10 @@ This page summarizes areas of possible future work. It is not a fixed release pl
 
 ## Platform support and stability
 
+- Add update support for the kernel and boot files of the bootable images.
 - Continue investigating QEMU startup and terminal handling.
-- Test the rootfs on additional environments, including `proot-distro` and udocker.
-- Improve the installation experience for `proot-distro`.
+- Test the rootfs on additional environments, such as udocker.
+- Publish images that work directly with `proot-distro`.
 - Continue testing the x86_64 environment and other host configurations.
 - Explore kernel-related work and alternative boot or deployment approaches.
 
@@ -40,7 +41,7 @@ This page summarizes areas of possible future work. It is not a fixed release pl
 
 Some ideas are exploratory and may not become part of Kyanite:
 
-- X11 support
+- Desktop: [KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) is in development
 - Additional kernel and device workflows
 - A separate security-focused distribution built using Kyanite-related tooling
 
