@@ -714,7 +714,7 @@ jobs:
               || { echo "::error::$b lost its setuid bit"; exit 1; }
           done
 
-          tar --numeric-owner --owner=0 --group=0 \
+          sudo tar --numeric-owner --owner=0 --group=0 \
             -cf - \
             -C "rootfs-${{ matrix.arch }}" . \
             | xz -9 -T0 > "$ARCHIVE_NAME"
