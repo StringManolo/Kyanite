@@ -12,6 +12,17 @@ use std::time::{Duration, Instant};
 
 const SHELL_PATH: &str = "/bin/brush";
 
+// KyaniteAuth: si la imagen lo trae, la sesion empieza en `login` (ver SESIONES DE USUARIO).
+const LOGIN_PATH: &str = "/usr/bin/login";
+const FIRSTRUN_PATH: &str = "/usr/bin/kyanite-firstrun";
+const SHADOW_PATH: &str = "/etc/shadow";
+const PASSWD_PATH: &str = "/etc/passwd";
+const AUTOLOGIN_PATH: &str = "/etc/kyanite/autologin";
+const NO_FIRSTRUN_PATH: &str = "/etc/kyanite/no-firstrun";
+const NO_SETUID_FIX_PATH: &str = "/etc/kyanite/no-setuid-fix";
+/// Los unicos ficheros a los que init devuelve el bit setuid (ver ensure_setuid_files).
+const SETUID_FILES: &[&str] = &["/usr/bin/su", "/usr/bin/sudo", "/usr/bin/passwd"];
+
 /// Arranque real de una imagen x86_64 (init es PID 1 y el kernel dejo HOME=/): home de root.
 const X86_HOME: &str = "/root";
 /// PATH que se da al shell en ese caso, solo si el kernel no dejo ninguno definido.
@@ -414,6 +425,140 @@ fn reclaim_tty() {
 }
 
 // ------------------------------------------------------------
+// SESIONES DE USUARIO (login)
+// ------------------------------------------------------------
+// Con KyaniteAuth instalado (usr/bin/login y /etc/shadow) la sesion empieza en `login`, que
+// pide usuario y contrasena (o entra directo con `login -f USUARIO` si existe
+// /etc/kyanite/autologin). Sin esos ficheros (imagenes anteriores) todo va como antes: brush
+// directamente, como root.
+
+enum Session {
+    /// Como siempre: brush directamente.
+    Legacy,
+    /// `login`, con autologin opcional.
+    Login { autologin: Option<String> },
+}
+
+/// Nombre de usuario aceptable para autologin: letras minusculas, digitos, `_` y `-`.
+fn valid_login_name(s: &str) -> bool {
+    let b = s.as_bytes();
+    !b.is_empty()
+        && b.len() <= 32
+        && (b[0].is_ascii_lowercase() || b[0] == b'_')
+        && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_' || *c == b'-')
+}
+
+/// Primera linea util de /etc/kyanite/autologin, si es un nombre valido.
+fn parse_autologin(text: &str) -> Option<String> {
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#'))?;
+    if valid_login_name(line) {
+        Some(line.to_string())
+    } else {
+        None
+    }
+}
+
+/// Hay algun usuario normal (uid 1000..60000) en este /etc/passwd.
+fn has_human_user(passwd: &str) -> bool {
+    passwd.lines().any(|l| {
+        let f: Vec<&str> = l.split(':').collect();
+        f.len() >= 7 && f[2].parse::<u32>().map(|u| (1000..60000).contains(&u)).unwrap_or(false)
+    })
+}
+
+fn choose_session(login_exists: bool, shadow_exists: bool, autologin: Option<String>) -> Session {
+    if login_exists && shadow_exists {
+        Session::Login { autologin }
+    } else {
+        Session::Legacy
+    }
+}
+
+fn current_session() -> Session {
+    let autologin = std::fs::read_to_string(AUTOLOGIN_PATH)
+        .ok()
+        .and_then(|t| parse_autologin(&t));
+    choose_session(
+        std::path::Path::new(LOGIN_PATH).exists(),
+        std::path::Path::new(SHADOW_PATH).exists(),
+        autologin,
+    )
+}
+
+/// Logica pura (testeable): hace falta el asistente del primer usuario.
+fn first_run_needed(
+    interactive: bool,
+    tools_present: bool,
+    opted_out: bool,
+    autologin_set: bool,
+    passwd: &str,
+) -> bool {
+    interactive && tools_present && !opted_out && !autologin_set && !has_human_user(passwd)
+}
+
+fn needs_first_run() -> bool {
+    let exists = |p: &str| std::path::Path::new(p).exists();
+    first_run_needed(
+        io::stdin().is_terminal(),
+        exists(LOGIN_PATH) && exists(SHADOW_PATH) && exists(FIRSTRUN_PATH),
+        exists(NO_FIRSTRUN_PATH),
+        exists(AUTOLOGIN_PATH),
+        &std::fs::read_to_string(PASSWD_PATH).unwrap_or_default(),
+    )
+}
+
+/// Logica pura (testeable): el modo que debe tener un fichero de SETUID_FILES, o None si ya
+/// esta bien o no procede (no es un fichero normal o no es de root).
+fn setuid_fix(mode: u32, is_regular: bool, uid: u32) -> Option<u32> {
+    if is_regular && uid == 0 && mode & 0o4000 == 0 {
+        Some((mode & 0o7777) | 0o4000)
+    } else {
+        None
+    }
+}
+
+/// Un `tar` sin privilegios (instalacion en proot) y las actualizaciones de paquetes quitan
+/// el bit setuid; sin el, su/sudo/passwd no pueden funcionar. Se reafirma en cada arranque,
+/// solo en estos ficheros, y solo si son ficheros normales de root. Se desactiva creando
+/// /etc/kyanite/no-setuid-fix.
+fn ensure_setuid_files() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    if std::path::Path::new(NO_SETUID_FIX_PATH).exists() {
+        return;
+    }
+    for path in SETUID_FILES {
+        let md = match std::fs::symlink_metadata(path) {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        if let Some(mode) = setuid_fix(md.mode(), md.file_type().is_file(), md.uid()) {
+            match std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)) {
+                Ok(()) => log(&format!("bit setuid restaurado en {}", path)),
+                Err(error) => log(&format!("no se pudo restaurar el bit setuid en {}: {}", path, error)),
+            }
+        }
+    }
+}
+
+/// Lanza el asistente del primer usuario y espera a que termine. Fuera de PID 1 (proot)
+/// ademas deja configurado el autologin.
+fn run_first_run(is_pid1: bool, x86_boot: bool) {
+    let args: &[&str] = if is_pid1 { &[] } else { &["--autologin"] };
+    match start_program(FIRSTRUN_PATH, args, x86_boot, false) {
+        Ok(pid) => {
+            let _ = supervise(pid);
+            if !lacks_controlling_tty() {
+                reclaim_tty();
+            }
+        }
+        Err(error) => log(&format!("no se pudo lanzar el asistente del primer usuario: {:?}", error)),
+    }
+}
+
+// ------------------------------------------------------------
 // ARRANQUE REAL x86_64 (imagen booteable)
 // ------------------------------------------------------------
 // Cuando el kernel arranca la imagen, init es el PID 1 y recibe un entorno minimo (HOME=/ y
@@ -454,7 +599,9 @@ fn x86_boot_env() -> Vec<(&'static str, String)> {
     env
 }
 
-fn start_shell(args: &[&str], x86_boot: bool) -> Result<Pid, Errno> {
+/// Lanza `program` como proceso de la sesion (shell, login o asistente) con su propio grupo
+/// de procesos y el terminal en primer plano.
+fn start_program(program: &str, args: &[&str], x86_boot: bool, set_shell_env: bool) -> Result<Pid, Errno> {
     let _ = io::stdout().flush();
     let _ = io::stderr().flush();
 
@@ -465,8 +612,11 @@ fn start_shell(args: &[&str], x86_boot: bool) -> Result<Pid, Errno> {
         ForkResult::Child => {
             child_job_control(lacks_controlling_tty());
 
-            let mut command = Command::new(SHELL_PATH);
-            command.args(args).env("SHELL", SHELL_PATH);
+            let mut command = Command::new(program);
+            command.args(args);
+            if set_shell_env {
+                command.env("SHELL", SHELL_PATH);
+            }
             for (name, value) in &extra_env {
                 command.env(name, value);
             }
@@ -687,19 +837,46 @@ fn main() {
         run_noninteractive_test();
     }
 
+    let is_pid1 = std::process::id() == 1;
+    if std::path::Path::new(LOGIN_PATH).exists() {
+        ensure_setuid_files();
+    }
     let mut attempts = 0u32;
+    let mut first_run_tries = 0u32;
+    let mut force_legacy = false;
+    let mut autologin_failed = false;
     loop {
         attempts += 1;
 
-        let index = choose_mode(&help);
-        let mode = &MODES[index];
-        debug(&format!("lanzando [{}]: {} {}", mode.name, SHELL_PATH, mode.args.join(" ")));
+        if !force_legacy && first_run_tries < 3 && needs_first_run() {
+            first_run_tries += 1;
+            run_first_run(is_pid1, x86_boot);
+        }
+        let mut session = if force_legacy { Session::Legacy } else { current_session() };
+        if autologin_failed {
+            if let Session::Login { autologin } = &mut session {
+                *autologin = None;
+            }
+        }
+        let legacy = matches!(session, Session::Legacy);
+        let (program, program_args, label): (&str, Vec<&str>, String) = match &session {
+            Session::Legacy => {
+                let index = choose_mode(&help);
+                let mode = &MODES[index];
+                (SHELL_PATH, mode.args.to_vec(), mode.name.to_string())
+            }
+            Session::Login { autologin: Some(user) } => {
+                (LOGIN_PATH, vec!["-f", user.as_str()], "login (autologin)".to_string())
+            }
+            Session::Login { autologin: None } => (LOGIN_PATH, Vec::new(), "login".to_string()),
+        };
+        debug(&format!("lanzando [{}]: {} {}", label, program, program_args.join(" ")));
         if DEBUG_BOOT {
             log_stdio("antes del fork");
         }
 
         let started = Instant::now();
-        let shell = match start_shell(mode.args, x86_boot) {
+        let shell = match start_program(program, &program_args, x86_boot && legacy, legacy) {
             Ok(pid) => pid,
             Err(error) => {
                 log(&format!("FATAL: fork() fallo: {:?}", error));
@@ -728,6 +905,30 @@ fn main() {
 
         if !lacks_controlling_tty() {
             reclaim_tty();
+        }
+
+        if !legacy {
+            if code == 127 {
+                // `login` no se pudo ejecutar: no se deja la maquina sin consola.
+                log("login no se pudo ejecutar; vuelvo al shell directo.");
+                force_legacy = true;
+                continue;
+            }
+            let was_autologin = matches!(session, Session::Login { autologin: Some(_) });
+            if was_autologin && code == 1 && started.elapsed() < Duration::from_secs(1) {
+                log("el autologin fallo; paso al prompt de login.");
+                autologin_failed = true;
+                continue;
+            }
+            if is_pid1 {
+                // Al cerrar la sesion vuelve el prompt de login. PID 1 nunca termina.
+                log("sesion cerrada; nuevo login.");
+                if started.elapsed() < Duration::from_secs(1) {
+                    thread::sleep(Duration::from_secs(1));
+                }
+                attempts = 0;
+                continue;
+            }
         }
 
         if code == 0 || !BOOT_MENU || attempts >= MAX_ATTEMPTS || started.elapsed() > QUICK_EXIT {
@@ -789,6 +990,62 @@ mod tests {
         assert_eq!(super::parse_cpr(b"basura\x1b[11;1Rmas"), Some((11, 1)));
         assert_eq!(super::parse_cpr(b"\x1b[0;0R"), None);
         assert_eq!(super::parse_cpr(b""), None);
+    }
+
+    #[test]
+    fn autologin_file_is_parsed_strictly() {
+        assert_eq!(super::parse_autologin("alice\n"), Some("alice".to_string()));
+        assert_eq!(super::parse_autologin("# comentario\n\n  bob  \n"), Some("bob".to_string()));
+        assert_eq!(super::parse_autologin("root"), Some("root".to_string()));
+        assert_eq!(super::parse_autologin(""), None);
+        assert_eq!(super::parse_autologin("# solo comentarios\n"), None);
+        assert_eq!(super::parse_autologin("Alice"), None);
+        assert_eq!(super::parse_autologin("a b"), None);
+        assert_eq!(super::parse_autologin("../x"), None);
+        assert_eq!(super::parse_autologin("-f"), None);
+        assert_eq!(super::parse_autologin(&"a".repeat(33)), None);
+    }
+
+    #[test]
+    fn human_users_start_at_uid_1000() {
+        let root_only = "root:x:0:0:root:/root:/bin/brush\n";
+        assert!(!super::has_human_user(root_only));
+        assert!(!super::has_human_user("nobody:x:65534:65534::/:/bin/false\n"));
+        assert!(super::has_human_user(&format!("{root_only}alice:x:1000:1000::/home/alice:/bin/brush\n")));
+        assert!(!super::has_human_user("basura\n::\n"));
+    }
+
+    #[test]
+    fn session_needs_login_and_shadow() {
+        use super::{choose_session, Session};
+        assert!(matches!(choose_session(true, true, None), Session::Login { autologin: None }));
+        assert!(matches!(
+            choose_session(true, true, Some("a".to_string())),
+            Session::Login { autologin: Some(_) }
+        ));
+        assert!(matches!(choose_session(false, true, None), Session::Legacy));
+        assert!(matches!(choose_session(true, false, None), Session::Legacy));
+    }
+
+    #[test]
+    fn first_run_only_when_nobody_decided_yet() {
+        let root_only = "root:x:0:0:root:/root:/bin/brush\n";
+        let with_user = "alice:x:1000:1000::/home/alice:/bin/brush\n";
+        assert!(super::first_run_needed(true, true, false, false, root_only));
+        assert!(!super::first_run_needed(false, true, false, false, root_only)); // sin terminal
+        assert!(!super::first_run_needed(true, false, false, false, root_only)); // imagen antigua
+        assert!(!super::first_run_needed(true, true, true, false, root_only)); // opt-out
+        assert!(!super::first_run_needed(true, true, false, true, root_only)); // autologin elegido
+        assert!(!super::first_run_needed(true, true, false, false, with_user)); // ya hay usuario
+    }
+
+    #[test]
+    fn setuid_is_only_restored_on_root_owned_regular_files() {
+        assert_eq!(super::setuid_fix(0o100755, true, 0), Some(0o4755));
+        assert_eq!(super::setuid_fix(0o100755, true, 0), Some(0o4755));
+        assert_eq!(super::setuid_fix(0o104755, true, 0), None); // ya lo tiene
+        assert_eq!(super::setuid_fix(0o100755, true, 1000), None); // no es de root
+        assert_eq!(super::setuid_fix(0o120777, false, 0), None); // enlace simbolico
     }
 
     #[test]

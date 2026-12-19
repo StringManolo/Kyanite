@@ -128,6 +128,11 @@ mount --move /proc /mnt/new/proc
 mount --move /sys /mnt/new/sys
 mount --move /dev /mnt/new/dev
 
+# live session: straight to a root shell, as it always was (an installed system asks for a user)
+mkdir -p /mnt/new/etc/kyanite
+echo root > /mnt/new/etc/kyanite/autologin
+: > /mnt/new/etc/kyanite/no-firstrun
+
 # hardware setup (driver coldplug, keymap) runs first when the rootfs ships it
 INIT=/sbin/init
 [ -x /mnt/new/usr/lib/kyanite/hw/boot-init ] && INIT=/usr/lib/kyanite/hw/boot-init

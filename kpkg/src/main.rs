@@ -1929,6 +1929,24 @@ struct Extracted {
     links: Vec<LinkOp>,
 }
 
+/// Ficheros a los que kpkg deja el bit setuid, y solo si los trae el paquete indicado y el
+/// tar los marca como de root: su, sudo y passwd de KyaniteAuth. Cualquier otro bit especial
+/// (setuid, setgid, sticky) se descarta siempre.
+const SETUID_ALLOWLIST: &[(&str, &str)] = &[
+    ("kyanite-auth", "usr/bin/su"),
+    ("kyanite-auth", "usr/bin/sudo"),
+    ("kyanite-auth", "usr/bin/passwd"),
+];
+
+fn effective_mode(pkg: &str, rel: &str, raw: u32, uid: u64) -> u32 {
+    let plain = raw & 0o777;
+    if raw & 0o4000 != 0 && uid == 0 && SETUID_ALLOWLIST.iter().any(|(p, f)| *p == pkg && *f == rel) {
+        plain | 0o4000
+    } else {
+        plain
+    }
+}
+
 fn extract_entries<R: Read>(
     ctx: &Ctx,
     pkg: &Pkg,
@@ -2104,8 +2122,10 @@ fn extract_entries<R: Read>(
                 out.files.push(FileRec { kind: 'd', path: rel_str, extra: String::new() });
             }
             EntryType::Regular => {
-                // setuid/setgid/sticky fuera: nunca en un rootfs proot
-                let mode = entry.header().mode().unwrap_or(0o644) & 0o777;
+                // setuid/setgid/sticky fuera, salvo la lista cerrada de SETUID_ALLOWLIST
+                let raw_mode = entry.header().mode().unwrap_or(0o644);
+                let tar_uid = entry.header().uid().unwrap_or(u64::MAX);
+                let mode = effective_mode(&pkg.name, &rel_str, raw_mode, tar_uid);
 
                 // un fichero de /etc modificado por el usuario se conserva
                 if rel_str.starts_with("etc/") {
@@ -4462,6 +4482,22 @@ mod tests {
         assert_eq!(b64_decode("aGVsbG8=").unwrap(), b"hello");
         assert_eq!(b64_decode("aGVsbG8h").unwrap(), b"hello!");
         assert!(b64_decode("a$b").is_none());
+    }
+
+    #[test]
+    fn setuid_only_survives_for_the_allowlist() {
+        // su de kyanite-auth, de root: se conserva
+        assert_eq!(effective_mode("kyanite-auth", "usr/bin/su", 0o4755, 0), 0o4755);
+        assert_eq!(effective_mode("kyanite-auth", "usr/bin/sudo", 0o104755, 0), 0o4755);
+        // otro paquete, otra ruta o un tar que no es de root: se descarta
+        assert_eq!(effective_mode("evil", "usr/bin/su", 0o4755, 0), 0o755);
+        assert_eq!(effective_mode("kyanite-auth", "usr/bin/other", 0o4755, 0), 0o755);
+        assert_eq!(effective_mode("kyanite-auth", "usr/bin/su", 0o4755, 1000), 0o755);
+        // sin bit en el tar no se inventa
+        assert_eq!(effective_mode("kyanite-auth", "usr/bin/su", 0o755, 0), 0o755);
+        // setgid y sticky nunca
+        assert_eq!(effective_mode("kyanite-auth", "usr/bin/su", 0o6755, 0), 0o4755);
+        assert_eq!(effective_mode("x", "tmp/y", 0o1777, 0), 0o777);
     }
 
     #[test]

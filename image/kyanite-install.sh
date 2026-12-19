@@ -30,6 +30,7 @@ say() { echo "KYANITE-INSTALL: $*"; }
 die() { echo "KYANITE-INSTALL: ERROR: $*" >&2; exit 1; }
 
 AUTO=""; MODE=""; KEYMAP=""; ROOTARG=""; ESPARG=""; FMT_ROOT="yes"; FMT_ESP="no"
+ARG_USER=""; ARG_PASSHASH=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --auto)        AUTO="${2:-auto}";    shift; [ $# -gt 0 ] && shift ;;
@@ -39,14 +40,18 @@ while [ $# -gt 0 ]; do
     --esp)         ESPARG="${2:-}";      shift; [ $# -gt 0 ] && shift ;;
     --format-root) FMT_ROOT="${2:-yes}"; shift; [ $# -gt 0 ] && shift ;;
     --format-esp)  FMT_ESP="${2:-no}";   shift; [ $# -gt 0 ] && shift ;;
+    --user)        ARG_USER="${2:-}";     shift; [ $# -gt 0 ] && shift ;;
+    --passhash)    ARG_PASSHASH="${2:-}"; shift; [ $# -gt 0 ] && shift ;;
     *) shift ;;
   esac
 done
 
-CMD_KEYMAP=""
+CMD_KEYMAP=""; CMD_USER=""; CMD_PASSHASH=""
 for p in $(cat /proc/cmdline); do
   case "$p" in
     kyanite.keymap=*) CMD_KEYMAP="${p#kyanite.keymap=}" ;;
+    kyanite.user=*) CMD_USER="${p#kyanite.user=}" ;;
+    kyanite.passhash=*) CMD_PASSHASH="${p#kyanite.passhash=}" ;;
   esac
 done
 
@@ -214,6 +219,59 @@ grub_cfg_root() {   # $1 = uefi | bios
   windows_block "$1"
 }
 
+# The first user of the installed system.
+# Interactive: asked here. Automatic: only when --user/--passhash (or kyanite.user= and
+# kyanite.passhash=, an already hashed password) are given. In every other case, and if
+# anything fails, nothing is left half-done: Kyanite asks for the user at the first boot.
+create_first_user() {
+  KA=/src/rootfs/usr/bin/kyanite-account
+  [ -x "$KA" ] || return 0
+  NU="${ARG_USER:-$CMD_USER}"; NH="${ARG_PASSHASH:-$CMD_PASSHASH}"
+
+  if [ -n "$AUTO" ]; then
+    [ -n "$NU" ] && [ -n "$NH" ] || return 0
+    case "$NU" in
+      *[!a-z0-9_-]*|[!a-z_]*) say "warning: invalid user name; Kyanite will ask for the user at the first boot"; return 0 ;;
+    esac
+    if "$KA" useradd -R /target -m -G sudo -s /bin/brush -p "$NH" "$NU"; then
+      say "user $NU created"
+    else
+      say "warning: could not create the user; Kyanite will ask for it at the first boot"
+    fi
+    return 0
+  fi
+
+  while :; do
+    printf "User name for the new system (empty = ask at the first boot): "
+    read -r NU
+    [ -n "$NU" ] || return 0
+    case "$NU" in
+      *[!a-z0-9_-]*|[!a-z_]*) echo "Use lowercase letters, digits, '_' and '-', starting with a letter."; continue ;;
+    esac
+    break
+  done
+  while :; do
+    stty -echo 2>/dev/null || true
+    printf "Password: ";        read -r P1; echo
+    printf "Retype password: "; read -r P2; echo
+    stty echo 2>/dev/null || true
+    [ "$P1" = "$P2" ] || { echo "The passwords do not match."; continue; }
+    [ "${#P1}" -ge 8 ] || { echo "The password must have at least 8 characters."; continue; }
+    break
+  done
+  if "$KA" useradd -R /target -m -G sudo -s /bin/brush "$NU"; then
+    if printf '%s:%s\n' "$NU" "$P1" | "$KA" chpasswd -R /target; then
+      say "user $NU created (use sudo for administration)"
+    else
+      "$KA" userdel -r -R /target "$NU" || true
+      say "warning: could not set the password; Kyanite will ask for the user at the first boot"
+    fi
+  else
+    say "warning: could not create the user; Kyanite will ask for it at the first boot"
+  fi
+  P1=""; P2=""
+}
+
 copy_system() {
   say "copying the system (this can take a while)"
   tar -C /src/rootfs -cf - . | tar -C /target -xpf -
@@ -228,6 +286,7 @@ copy_system() {
     chmod 600 /target/etc/kyanite/wifi.conf
     say "Wi-Fi networks saved in this session were kept"
   fi
+  create_first_user
 }
 
 ask_keymap() {

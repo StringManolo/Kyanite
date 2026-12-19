@@ -22,6 +22,8 @@ jobs:
       CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS: "-C relocation-model=static -C link-arg=-no-pie"
       CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER: arm-linux-gnueabihf-gcc
       CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUSTFLAGS: "-C relocation-model=static -C link-arg=-no-pie"
+      # KyaniteAuth (login, su, sudo, passwd...): version fija, nunca "latest" (corre como root).
+      KYANITE_AUTH_VERSION: v0.3.0
 
     strategy:
       matrix:
@@ -272,6 +274,48 @@ jobs:
           echo "uutils-extra symlinks: $(echo $UUTILS_EXTRA_APPLETS | tr '\n' ' ')"
 
           # --------------------------------------------------------
+          # 7.1d Install KyaniteAuth (login, su, sudo, visudo, passwd, account tools)
+          # --------------------------------------------------------
+
+          echo "Installing KyaniteAuth ${KYANITE_AUTH_VERSION}..."
+          AUTH_TARGET="${{ matrix.rust_target }}"
+          rm -rf kyanite-auth-tmp && mkdir -p kyanite-auth-tmp
+
+          gh release download "$KYANITE_AUTH_VERSION" \
+            --repo StringManolo/KyaniteAuth \
+            --pattern "kyanite-auth-*-${AUTH_TARGET}.tar.gz*" \
+            --dir kyanite-auth-tmp
+
+          (
+            cd kyanite-auth-tmp
+            TAR="$(ls kyanite-auth-*-"${AUTH_TARGET}".tar.gz)"
+            # 1. the checksum file is signed with the release key kept in this repository
+            openssl pkeyutl -verify -pubin -inkey "$GITHUB_WORKSPACE/keys/kyanite-auth-release.pub.pem" \
+              -rawin -in "$TAR.sha256" -sigfile "$TAR.sha256.sig"
+            # 2. the tarball matches the signed checksum
+            sha256sum -c "$TAR.sha256"
+            # 3. unpack as the runner user; modes are applied explicitly later
+            mkdir extract && tar -xzf "$TAR" -C extract
+            # 4. every binary matches the MANIFEST inside the tarball
+            ( cd extract && awk '{print $2 "  " $3}' usr/share/doc/kyanite-auth/MANIFEST | sha256sum -c - )
+          )
+
+          for b in login su sudo visudo passwd kyanite-account kyanite-firstrun; do
+            install -D -m 0755 "kyanite-auth-tmp/extract/usr/bin/$b" "$ARCH_DIR/usr/bin/$b"
+          done
+          # useradd, usermod, userdel, groupadd, groupdel, chpasswd: symlinks to kyanite-account
+          install -d -m 0755 "$ARCH_DIR/usr/sbin"
+          cp -a kyanite-auth-tmp/extract/usr/sbin/. "$ARCH_DIR/usr/sbin/"
+          for t in useradd usermod userdel groupadd groupdel chpasswd; do
+            [ -L "$ARCH_DIR/usr/sbin/$t" ] || { echo "::error::$t is missing from KyaniteAuth"; exit 1; }
+          done
+          install -D -m 0440 kyanite-auth-tmp/extract/usr/share/doc/kyanite-auth/sudoers \
+            "$ARCH_DIR/etc/sudoers"
+          install -d -m 0755 "$ARCH_DIR/etc/sudoers.d" "$ARCH_DIR/run"
+          rm -rf kyanite-auth-tmp
+          echo "KyaniteAuth installed"
+
+          # --------------------------------------------------------
           # 7.1c Configure Kyanite default editor (kvi)
           # --------------------------------------------------------
 
@@ -515,10 +559,16 @@ jobs:
 
           echo "nameserver 1.1.1.1" > "$ARCH_DIR/etc/resolv.conf"
 
-          echo "root:x:0:0:root:/root:/bin/brush" \
-            > "$ARCH_DIR/etc/passwd"
-
-          echo "root:x:0:" > "$ARCH_DIR/etc/group"
+          printf 'root:x:0:0:root:/root:/bin/brush\n' > "$ARCH_DIR/etc/passwd"
+          printf 'root:x:0:\ntty:x:5:\nshadow:x:42:\nsudo:x:27:\n' > "$ARCH_DIR/etc/group"
+          # root stays locked ("!"): the first user administers the system with sudo.
+          # The last-change day must be a real day number: 0 means "must change the password".
+          printf 'root:!:%s:0:99999:7:::\n' "$(( $(date +%s) / 86400 ))" > "$ARCH_DIR/etc/shadow"
+          chmod 0600 "$ARCH_DIR/etc/shadow"
+          printf '/bin/brush\n' > "$ARCH_DIR/etc/shells"
+          # new users start from the same dotfiles root has (brush config, kvi, ...)
+          install -d -m 0755 "$ARCH_DIR/etc/skel"
+          cp -a rootfs-overlay/root/. "$ARCH_DIR/etc/skel/"
 
           chmod 1777 "$ARCH_DIR/tmp"
 
@@ -656,6 +706,14 @@ jobs:
           HASH_NAME="${ARCHIVE_NAME}.sha256"
 
           sudo chown -R 0:0 "rootfs-${{ matrix.arch }}"
+
+          # chown clears the setuid bit, so it is set afterwards, on exactly these files
+          for b in su sudo passwd; do
+            sudo chmod 4755 "rootfs-${{ matrix.arch }}/usr/bin/$b"
+            [ "$(stat -c %a "rootfs-${{ matrix.arch }}/usr/bin/$b")" = 4755 ] \
+              || { echo "::error::$b lost its setuid bit"; exit 1; }
+          done
+
           tar --numeric-owner --owner=0 --group=0 \
             -cf - \
             -C "rootfs-${{ matrix.arch }}" . \
