@@ -17,6 +17,11 @@ Local hook overrides are stored in:
 ```text
 /etc/kpkg/hooks.d/
 ```
+  
+Global hook ignored are stored in:  
+```text
+/etc/kpkg/ignore-depends
+```
 
 A local hook replaces the whole system hook of the same package. Packages cannot write to either directory.
 

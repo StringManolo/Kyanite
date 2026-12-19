@@ -1,0 +1,4 @@
+# Global hooks (hook for all the packages)
+# Never install this packages as a dependency of a package (can still be installed manually)
+base-files
+systemd-sysv

@@ -95,6 +95,14 @@ const MAX_INDEX_XZ: u64 = 128 * 1024 * 1024;
 const MAX_INDEX_TEXT: u64 = 512 * 1024 * 1024;
 const MAX_DEB: u64 = 1024 * 1024 * 1024;
 
+/// Ficheros del sistema base que ningún paquete puede sobrescribir, ni con --force.
+const PROTECTED_PATHS: &[&str] = &[
+    "sbin/init", "bin/sh", "bin/brush", "usr/bin/kpkg", "usr/bin/coreutils",
+    "etc/os-release", "etc/profile", "etc/kpkg/assume-installed",
+    "etc/kpkg/ignore-depends", "etc/kpkg/kyanite-release.pub",
+    "usr/share/kyanite/MANIFEST",
+];
+
 // ============================================================
 // CONTEXTO
 // ============================================================
@@ -1983,6 +1991,18 @@ fn extract_entries<R: Read>(
             }
         }
 
+        // 0b. rutas protegidas (pkg.name vacío = extracción del rootfs base: se permite)
+        if !pkg.name.is_empty()
+            && etype != EntryType::Directory
+            && PROTECTED_PATHS.contains(&rel_str.as_str())
+        {
+            return Err(format!(
+                "package {} tries to overwrite protected base file /{} (--force does not override this)",
+                pkg.name, rel_str
+            )
+            .into());
+        }
+
         // 1. conflictos de ficheros
         if etype != EntryType::Directory {
             match owners.get(&rel_str) {
@@ -2005,6 +2025,27 @@ fn extract_entries<R: Read>(
                         .into());
                     }
                 }
+            }
+        }
+
+        // 1b. directorio vs fichero/enlace: --force no sustituye directorios
+        if let Ok(m) = fs::symlink_metadata(&dest) {
+            if etype == EntryType::Directory {
+                // un symlink a directorio es válido (p.ej. /lib64 -> usr/lib)
+                if !(m.is_dir() || (m.file_type().is_symlink() && dest.is_dir())) {
+                    return Err(format!(
+                        "/{} exists and is not a directory, but package {} ships a directory there",
+                        rel_str, pkg.name
+                    )
+                    .into());
+                }
+            } else if m.is_dir() {
+                return Err(format!(
+                    "/{} is a directory on this system, but package {} ships a file or link there; \
+                     --force does not replace directories",
+                    rel_str, pkg.name
+                )
+                .into());
             }
         }
 
@@ -2162,8 +2203,17 @@ fn hardlink_source_ok(root: &Path, src: &Path) -> Res<()> {
 
 /// Fase 2: tmp -> destino (rename atomico por fichero), luego symlinks y hardlinks.
 fn commit(ex: &Extracted) -> Res<()> {
+    // pre-chequeo: ningún enlace puede caer sobre un directorio (así un fallo no deja el paquete a medias)
+    for l in &ex.links {
+        if let Ok(m) = fs::symlink_metadata(&l.dest) {
+            if m.is_dir() {
+                return Err(format!("cannot replace directory {} with a link", l.dest.display()).into());
+            }
+        }
+    }
     for (tmp, dest) in &ex.pending {
-        fs::rename(tmp, dest)?;
+        fs::rename(tmp, dest)
+            .map_err(|e| format!("cannot install {}: {}", dest.display(), e))?;
     }
     for l in &ex.links {
         if let Some(parent) = l.dest.parent() {
@@ -2174,13 +2224,18 @@ fn commit(ex: &Extracted) -> Res<()> {
         }
         let _ = fs::remove_file(&l.dest);
         if l.hard {
-            fs::hard_link(&l.target, &l.dest)?;
+            fs::hard_link(&l.target, &l.dest).map_err(|e| {
+                format!("hardlink {} -> {}: {}", l.dest.display(), l.target.display(), e)
+            })?;
         } else {
-            std::os::unix::fs::symlink(&l.target, &l.dest)?;
+            std::os::unix::fs::symlink(&l.target, &l.dest).map_err(|e| {
+                format!("symlink {} -> {}: {}", l.dest.display(), l.target.display(), e)
+            })?;
         }
     }
     Ok(())
 }
+
 
 fn db_path_ok(path: &str) -> bool {
     safe_rel(Path::new(path)).is_ok()
@@ -3146,6 +3201,31 @@ fn load_hook(ctx: &Ctx, name: &str) -> Hook {
     found
 }
 
+
+/// Dependencias que nunca se arrastran: <root>/etc/kpkg/ignore-depends (un nombre por línea).
+fn load_global_ignore(ctx: &Ctx) -> Vec<String> {
+    match fs::read_to_string(ctx.root.join("etc/kpkg/ignore-depends")) {
+        Ok(t) => t
+            .lines()
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty() && !l.starts_with('#') && valid_pkg_name(l))
+            .map(|l| l.to_string())
+            .collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// Quita las alternativas ignoradas; si una entrada se queda vacía, desaparece.
+fn strip_ignored(entries: Vec<Vec<Dep>>, ignored: &[String]) -> Vec<Vec<Dep>> {
+    entries
+        .into_iter()
+        .filter_map(|mut e| {
+            e.retain(|d| !ignored.contains(&d.name));
+            if e.is_empty() { None } else { Some(e) }
+        })
+        .collect()
+}
+
 /// Dependencias reales de un paquete: las de Debian (Pre-Depends + Depends) menos las que su
 /// hook ignora, mas las que su hook anade.
 fn effective_deps(ctx: &Ctx, p: &Pkg) -> Vec<Vec<Dep>> {
@@ -3155,6 +3235,12 @@ fn effective_deps(ctx: &Ctx, p: &Pkg) -> Vec<Vec<Dep>> {
     if !hook.ignore_depends.is_empty() {
         entries.retain(|e| !e.iter().all(|d| hook.ignore_depends.contains(&d.name)));
     }
+
+    let global = load_global_ignore(ctx);
+    if !global.is_empty() {
+        entries = strip_ignored(entries, &global);
+    }
+
     for n in &hook.add_depends {
         entries.push(vec![Dep { name: n.clone(), op: None, ver: None }]);
     }
@@ -4183,6 +4269,7 @@ fn print_help_apk() {
     println!("  /etc/kpkg/kyanite-release.pub  public key(s) for Kyanite release signatures");
     println!("  /var/lib/kpkg                index and installed-package database");
     println!("  /var/cache/kpkg/pkgs         downloaded .deb files");
+    println!("  /etc/kpkg/ignore-depends     packages never pulled in as a dependency (one per line)");
 }
 
 fn main() {
@@ -4432,5 +4519,14 @@ mod tests {
         let q = Pkg::from_line(legacy).unwrap();
         assert_eq!(q.desc, "desc here");
         assert_eq!(q.origin, "");
+    }
+
+    #[test]
+    fn strip_ignored_removes_only_listed() {
+        let e = parse_dep_list("base-files (>= 1), libc6, a | systemd-sysv, systemd-sysv");
+        let out = strip_ignored(e, &["base-files".to_string(), "systemd-sysv".to_string()]);
+        let names: Vec<Vec<String>> =
+            out.iter().map(|x| x.iter().map(|d| d.name.clone()).collect()).collect();
+        assert_eq!(names, vec![vec!["libc6".to_string()], vec!["a".to_string()]]);
     }
 }
