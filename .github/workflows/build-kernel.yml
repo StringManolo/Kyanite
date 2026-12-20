@@ -118,9 +118,11 @@ jobs:
           done
           [ "$OK" = 1 ] || { echo "::error::the signature does not verify with rootfs-overlay/etc/kpkg/kyanite-release.pub"; exit 1; }
           # Self-test: the bundle must list what kpkg expects and nothing that could escape the staging directory
-          tar -tJf "out/$ASSET" | awk '{ if ($0 ~ /^\// || $0 ~ /(^|\/)\.\.(\/|$)/) bad=1 } END { exit bad }' \
+          tar -tJf "out/$ASSET" > "$RUNNER_TEMP/bundle.list"
+          awk '{ if ($0 ~ /^\// || $0 ~ /(^|\/)\.\.(\/|$)/) bad=1 } END { exit bad }' "$RUNNER_TEMP/bundle.list" \
             || { echo "::error::bundle has absolute or parent-relative paths"; exit 1; }
-          tar -tJf "out/$ASSET" | grep -qx "modules/$KVER/modules.dep" || { echo "::error::modules/$KVER/modules.dep not in the bundle"; exit 1; }
+          grep -qx "modules/$KVER/modules.dep" "$RUNNER_TEMP/bundle.list" \
+            || { echo "::error::modules/$KVER/modules.dep not in the bundle"; exit 1; }
           ls -l out
 
       - name: Publish to the rolling release
