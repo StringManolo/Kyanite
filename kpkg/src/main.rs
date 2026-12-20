@@ -30,11 +30,12 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use rsa::traits::PublicKeyParts;
 use rsa::{BoxedUint, Pkcs1v15Sign, PublicKey as RsaPublicKey};
 
+mod kernel;
 mod safe_fs;
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-const VERSION: &str = "0.5.3";
+const VERSION: &str = "0.6.0";
 const DEFAULT_MIRROR: &str = "https://deb.debian.org/debian";
 const DEFAULT_SUITE: &str = "stable";
 const COMPONENT: &str = "main";
@@ -1643,6 +1644,7 @@ fn cmd_update(ctx: &Ctx) -> Res<()> {
     println!("[+] Index updated: {} packages ({} entries rejected as invalid)", all.len(), skipped);
 
     check_base_update(ctx);
+    kernel::check_update(ctx);
     Ok(())
 }
 
@@ -2689,6 +2691,11 @@ fn cmd_upgrade(ctx: &Ctx) -> Res<()> {
     let _lock = Lock::acquire(ctx)?;
     // 1) sistema base de Kyanite (si 'update' encontro una release nueva)
     base_upgrade(ctx, &_lock)?;
+    // 1b) kernel de las imagenes arrancables (no bloquea la actualizacion de paquetes si falla)
+    let kernel_res = kernel::upgrade(ctx, &_lock);
+    if let Err(e) = &kernel_res {
+        println!("[!] kernel update failed: {}", e);
+    }
     // 2) paquetes
     let idx = load_index(ctx)?;
     let db = load_db(ctx)?;
@@ -2706,7 +2713,8 @@ fn cmd_upgrade(ctx: &Ctx) -> Res<()> {
         }
     }
     let plan = r.plan.clone();
-    run_plan(ctx, &idx, &db, plan)
+    run_plan(ctx, &idx, &db, plan)?;
+    kernel_res
 }
 
 fn cmd_del(ctx: &Ctx, names: &[String], purge: bool) -> Res<()> {
@@ -4261,6 +4269,7 @@ fn print_help_apk() {
     println!("  autoremove             Remove dependencies that are no longer needed");
     println!("  configure [pkg]...     Re-run the post-install hooks of installed packages");
     println!("  base                   Show the Kyanite base version and pending update");
+    println!("  kernel [status|upgrade] Show or install the kernel update (x86_64 bootable images only)");
     println!("  help                   Show this help");
     println!();
     println!("apt syntax: invoke kpkg as 'apt' or 'apt-get' (symlinks included in Kyanite) to get");
@@ -4409,6 +4418,7 @@ fn run() -> Res<()> {
         "clean" | "autoclean" => cmd_cache(&ctx, &["clean".to_string()]),
         "configure" => cmd_configure(&ctx, &pos),
         "base" => cmd_base_status(&ctx),
+        "kernel" => kernel::cmd_kernel(&ctx, &pos),
         // interno: lo invoca `kpkg upgrade` con el kpkg NUEVO ya verificado (el lock ya esta tomado)
         "base-apply" => {
             // Exigir el pending en AMBAS ramas: ni el fd heredado ni

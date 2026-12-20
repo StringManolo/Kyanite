@@ -111,6 +111,10 @@ Only in the hardware images (they include the firmware and the Wi-Fi tools). At 
 - The kernel option `kyanite.wifi=off` disables the automatic connection at boot.
 - In a script, pass the password on standard input: `printf '%s\n' "$PASS" | kyanite-wifi connect SSID`.
 
+### Updating the kernel
+
+Installed systems and the disk image update their kernel from inside with `kpkg upgrade` (see [kpkg](kpkg.md#updating-the-kernel)). The previous kernel stays in the GRUB menu in case the new one does not boot. The live ISO is read-only: to get a newer kernel there, download a newer ISO.
+
 ### Not included
 
 - Secure Boot support.

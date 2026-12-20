@@ -40,6 +40,12 @@
 
 ## kpkg
 
+### [0.6.0] - 2026-12-20
+- Added kernel updates for the bootable x86_64 images (installed systems and the disk image). `kpkg update` reports a newer Alpine kernel, `kpkg upgrade` (or `kpkg kernel upgrade`) installs it, `kpkg kernel` shows the state.
+- The bundle comes from the rolling `kernel-updates` release, built daily by `build-kernel.yml`. Its manifest is signed with the release key and checked before anything is downloaded; the bundle is checked against the signed SHA256 and unpacked with the same hardened extractor as base updates. Versions never go backwards.
+- The new kernel's modules go to their own `/lib/modules/<kver>` directory; the kernel it replaces is kept as `vmlinuz.old` / `initramfs.old` with a "Kyanite (previous kernel)" GRUB entry. Older installs get that entry added to their `grub.cfg` (a `.kpkg-bak` copy is kept).
+- Not applied under proot, in the live ISO, with `--root`, or on aarch64.
+
 ### [0.5.3] - 2026-12-07
 - Fixed CWE-667: `kpkg` no longer becomes permanently locked after a crash, `Ctrl+C`, `SIGKILL` or a power loss. The lock is now held with `flock()` on an open descriptor instead of by exclusive creation of `var/lib/kpkg/lock`, so the kernel releases it automatically when the process exits or the system reboots. The lock file itself is kept on disk and never unlinked, which also removes the race where one process could delete the lock while another held it.
 - During `kpkg upgrade`, the lock descriptor is inherited by the staged `kpkg` through `KPKG_LOCK_FD`, so the lock is held for the whole `base-apply` even if the parent exits. The inherited descriptor is validated with `fcntl(F_GETFD)` before use and compared against the lock file with `fstat` (device and inode); a forged or closed `KPKG_LOCK_FD` is rejected without dereferencing an invalid descriptor.

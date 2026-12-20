@@ -4,15 +4,18 @@
 #   @KINIT@      init path (/usr/lib/kyanite/hw/boot-init, or /sbin/init for old rootfs)
 #   @KPREFIX@    "" when vmlinuz/initramfs sit at the top of the GRUB root device (ESP layout),
 #                "/boot" when they live inside the ext4 root partition (alongside layout)
+# kpkg (kpkg/src/kernel.rs) patches older installed grub.cfg files to match this layout: keep the three marked
+# places (set kold, the kyboot function and the previous-kernel block) in sync with patch_grub_cfg() there.
 set timeout=3
 load_env
 if [ -z "${saved_entry}" ]; then set saved_entry=normal; fi
 set default="${saved_entry}"
 set extra=""
+set kold=""
 
 function kyboot {
-  linux @KPREFIX@/vmlinuz root=UUID=@ROOT_UUID@ rootfstype=ext4 rw rootflags=rw init=@KINIT@ console=tty0 $extra kyanite.keymap=$1
-  initrd @KPREFIX@/initramfs
+  linux @KPREFIX@/vmlinuz$kold root=UUID=@ROOT_UUID@ rootfstype=ext4 rw rootflags=rw init=@KINIT@ console=tty0 $extra kyanite.keymap=$1
+  initrd @KPREFIX@/initramfs$kold
 }
 
 menuentry "Kyanite" --id normal {
@@ -23,6 +26,14 @@ menuentry "Kyanite (serial console)" --id serial {
   set extra="console=ttyS0,115200"
   kyboot us
 }
+
+# kyanite: previous-kernel (kpkg keeps the kernel it replaced as vmlinuz.old / initramfs.old)
+if [ -f @KPREFIX@/vmlinuz.old -a -f @KPREFIX@/initramfs.old ]; then
+  menuentry "Kyanite (previous kernel)" --id previous {
+    set kold=".old"
+    kyboot us
+  }
+fi
 
 submenu "Kyanite - keyboard layout" {
   menuentry "Spanish (es)" {

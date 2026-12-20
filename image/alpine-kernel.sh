@@ -1,6 +1,8 @@
 #!/bin/sh
 # Runs INSIDE an Alpine container (launched by the workflow).
 # Env:    FLAVOR (lts|virt), VARIANT (vm|hardware)
+#         KERNEL_ONLY=1  build only what a kernel update bundle needs (vmlinuz, initramfs, modules, kver); used by
+#                        .github/workflows/build-kernel.yml, which packs them for `kpkg upgrade`
 # Mounts: /out (output directory), /image (repo scripts, read-only)
 set -eu
 
@@ -29,6 +31,18 @@ echo 'features="base ata ide scsi usb virtio ext4 nvme kylive"' > /tmp/live.conf
 
 # initramfs of the installed system (stock Alpine init: mounts root=UUID=...)
 mkinitfs -b / -c /tmp/disk.conf -o /out/initramfs "$KVER"
+
+# Kernel update bundle (kpkg): the same kernel, disk initramfs and modules the images ship, nothing else
+if [ -n "${KERNEL_ONLY:-}" ]; then
+  cp "/boot/vmlinuz-$FLAVOR" /out/vmlinuz
+  mkdir -p /out/modules
+  cp -a "/lib/modules/$KVER" /out/modules/
+  echo "$KVER" > /out/kver
+  apk list -I 2>/dev/null | awk '{print $1}' | grep -E "^(linux-$FLAVOR|mkinitfs|busybox-static)" > /out/versions.txt || true
+  chmod -R a+rX /out
+  ls -lh /out
+  exit 0
+fi
 
 # initramfs of the live system (our own /init: finds the medium, squashfs + overlay in RAM)
 cp /image/live-init /tmp/live-init

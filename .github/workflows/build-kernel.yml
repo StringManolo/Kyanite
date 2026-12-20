@@ -1,0 +1,139 @@
+name: Build kernel update bundles
+
+# Daily + manual:  gh workflow run build-kernel.yml   (add  -f force=true  to publish even if nothing is newer)
+#
+# Images boot an Alpine kernel that lives outside the root filesystem (vmlinuz + initramfs next to GRUB), so the
+# normal base update cannot patch it. This workflow takes the current Alpine linux-lts / linux-virt, packs the
+# same kernel, initramfs and modules the images ship, signs a small manifest and publishes both to the rolling
+# release "kernel-updates". `kpkg update` / `kpkg upgrade` on an installed x86_64 image pick them up
+# (kpkg/src/kernel.rs).
+#
+# Bundle layout:   vmlinuz  initramfs  modules/<kver>/...
+# Manifest (signed with KYANITE_SIGNING_KEY, the same ed25519 key as the rootfs releases):
+#   type=kernel format=1 arch=x86_64 flavor=<lts|virt> kver=<uname -r> asset=<file> sha256=<hex> size=<bytes>
+#
+# The release is created as a pre-release and never marked "latest": kpkg's base updater and build-image.yml both
+# use "the latest release" to find the rootfs, and this one must never be taken for it.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Publish even if the published kernel is not older"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernel-updates
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        flavor: [lts, virt]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      FLAVOR: ${{ matrix.flavor }}
+      FORCE: ${{ inputs.force }}
+      TAG: kernel-updates
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kernel, initramfs and modules (Alpine)
+        run: |
+          set -euo pipefail
+          mkdir -p kernel-out
+          docker run --rm -e FLAVOR -e KERNEL_ONLY=1 -v "$PWD/kernel-out:/out" -v "$PWD/image:/image:ro" \
+            alpine:3 sh /image/alpine-kernel.sh
+          KVER=$(cat kernel-out/kver)
+          echo "KVER=$KVER" >> "$GITHUB_ENV"
+          case "$KVER" in *-"$FLAVOR") ;; *) echo "::error::kernel version '$KVER' does not end in -$FLAVOR"; exit 1 ;; esac
+          # a bzImage carries the "HdrS" magic at offset 0x202 (kpkg refuses anything else)
+          [ "$(dd if=kernel-out/vmlinuz bs=1 skip=514 count=4 2>/dev/null)" = HdrS ] \
+            || { echo "::error::vmlinuz is not an x86 bzImage"; exit 1; }
+          [ -f "kernel-out/modules/$KVER/modules.dep" ] || { echo "::error::modules.dep is missing for $KVER"; exit 1; }
+          [ -s kernel-out/initramfs ] || { echo "::error::initramfs is empty"; exit 1; }
+
+      - name: Is it newer than what is published?
+        run: |
+          set -euo pipefail
+          PUB=$(gh release download "$TAG" --repo "$REPO" --pattern "kyanite-kernel-x86_64-$FLAVOR.manifest" -O - 2>/dev/null \
+                | sed -n 's/^kver=//p' | head -n1 || true)
+          echo "published: ${PUB:-none}   built: $KVER"
+          PUBLISH=no
+          if [ -z "$PUB" ]; then
+            PUBLISH=yes
+          elif [ "$PUB" != "$KVER" ]; then
+            NEWEST=$(printf '%s\n%s\n' "$PUB" "$KVER" | sort -V | tail -n1)
+            if [ "$NEWEST" = "$KVER" ] || [ "$FORCE" = true ]; then PUBLISH=yes; fi
+          elif [ "$FORCE" = true ]; then
+            PUBLISH=yes
+          fi
+          echo "PUBLISH=$PUBLISH" >> "$GITHUB_ENV"
+          {
+            echo "### $FLAVOR kernel"
+            echo "built \`$KVER\`, published \`${PUB:-none}\` -> publish: **$PUBLISH**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pack and sign
+        if: env.PUBLISH == 'yes'
+        env:
+          KYANITE_SIGNING_KEY: ${{ secrets.KYANITE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "${KYANITE_SIGNING_KEY:-}" ] || { echo "::error::secret KYANITE_SIGNING_KEY is not set"; exit 1; }
+          ASSET="kyanite-kernel-x86_64-$FLAVOR.tar.xz"
+          MANIFEST="kyanite-kernel-x86_64-$FLAVOR.manifest"
+          mkdir -p out
+          tar --owner=0 --group=0 --numeric-owner --sort=name -C kernel-out -cf - vmlinuz initramfs modules \
+            | xz -9e -T0 > "out/$ASSET"
+          SHA=$(sha256sum "out/$ASSET" | cut -d' ' -f1)
+          SIZE=$(stat -c %s "out/$ASSET")
+          [ "$SIZE" -lt $((512*1024*1024)) ] || { echo "::error::bundle is larger than kpkg accepts (512 MiB)"; exit 1; }
+          printf 'type=kernel\nformat=1\narch=x86_64\nflavor=%s\nkver=%s\nasset=%s\nsha256=%s\nsize=%s\n' \
+            "$FLAVOR" "$KVER" "$ASSET" "$SHA" "$SIZE" > "out/$MANIFEST"
+          cat "out/$MANIFEST"
+          umask 077
+          printf '%s\n' "$KYANITE_SIGNING_KEY" > "$RUNNER_TEMP/release-key.pem"
+          openssl pkeyutl -sign -inkey "$RUNNER_TEMP/release-key.pem" -rawin -in "out/$MANIFEST" -out "out/$MANIFEST.sig"
+          rm -f "$RUNNER_TEMP/release-key.pem"
+          # Self-test: the signature must verify with the public key that every image carries.
+          OK=0
+          for PUBHEX in $(grep -E '^[0-9a-f]{64}$' rootfs-overlay/etc/kpkg/kyanite-release.pub || true); do
+            printf '302a300506032b6570032100%s' "$PUBHEX" | xxd -r -p > "$RUNNER_TEMP/pub.der"
+            if openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/pub.der" -keyform DER -rawin \
+                 -in "out/$MANIFEST" -sigfile "out/$MANIFEST.sig" > /dev/null 2>&1; then OK=1; fi
+          done
+          [ "$OK" = 1 ] || { echo "::error::the signature does not verify with rootfs-overlay/etc/kpkg/kyanite-release.pub"; exit 1; }
+          # Self-test: the bundle must list what kpkg expects and nothing that could escape the staging directory
+          tar -tJf "out/$ASSET" | awk '{ if ($0 ~ /^\// || $0 ~ /(^|\/)\.\.(\/|$)/) bad=1 } END { exit bad }' \
+            || { echo "::error::bundle has absolute or parent-relative paths"; exit 1; }
+          tar -tJf "out/$ASSET" | grep -qx "modules/$KVER/modules.dep" || { echo "::error::modules/$KVER/modules.dep not in the bundle"; exit 1; }
+          ls -l out
+
+      - name: Publish to the rolling release
+        if: env.PUBLISH == 'yes'
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" --prerelease --latest=false \
+              --title "Kernel updates (rolling)" \
+              --notes "Signed Alpine kernel bundles that kpkg installs on x86_64 images (kpkg update, kpkg upgrade). Not a Kyanite release: do not download these by hand."
+          fi
+          # bundle first, then manifest, then signature: a client that sees the new manifest finds the bundle in place
+          gh release upload "$TAG" "out/kyanite-kernel-x86_64-$FLAVOR.tar.xz" --repo "$REPO" --clobber
+          gh release upload "$TAG" "out/kyanite-kernel-x86_64-$FLAVOR.manifest" --repo "$REPO" --clobber
+          gh release upload "$TAG" "out/kyanite-kernel-x86_64-$FLAVOR.manifest.sig" --repo "$REPO" --clobber
+          echo "published $FLAVOR kernel $KVER" >> "$GITHUB_STEP_SUMMARY"

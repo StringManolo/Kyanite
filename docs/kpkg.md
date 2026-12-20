@@ -31,6 +31,7 @@ kpkg info curl
 | `kpkg cache clean` | Remove cached package archives |
 | `kpkg cache size` | Show cache usage |
 | `kpkg base` | Show the Kyanite base version and pending update information |
+| `kpkg kernel [status\|upgrade]` | Show the kernel state, or install a kernel update (x86_64 bootable images only) |
 | `kpkg depends <pkg>...` | Show dependencies |
 | `kpkg rdepends <pkg>...` | Show which installed packages require it |
 | `kpkg version` | Show installed packages that can be upgraded |
@@ -122,3 +123,25 @@ Only release tags matching `vX.Y.Z` are considered. Development builds identifie
 The updater verifies the release signature and SHA256 checksum, unpacks into a staging directory and applies files using a manifest. Locally modified files are preserved; the incoming version is saved alongside them with a `.kyanite-new` suffix.
 
 The release `CHANGELOG` documents operations needed for changes that cannot be represented as ordinary file updates.
+
+## Updating the kernel
+
+On the bootable x86_64 images (the disk image, and systems written by the installer) the Alpine kernel lives next to GRUB, outside the root filesystem, so a base update cannot reach it. `kpkg` updates it separately:
+
+```sh
+kpkg update          # says when a newer kernel is available
+kpkg upgrade         # installs the base update, the kernel update and package updates
+kpkg kernel          # running / installed / previous kernel, and where the boot files are
+kpkg kernel upgrade  # only the kernel
+```
+
+The kernel comes from the rolling `kernel-updates` GitHub release, built daily from Alpine's `linux-lts` (or `linux-virt`, matching the kernel you run). The manifest is signed with the Kyanite release key and verified first. The bundle is then checked against the signed SHA256 and unpacked with the same hardened extractor used for packages. A kernel is only installed if its version is newer than the installed one.
+
+What changes on disk:
+
+- The new modules go to `/lib/modules/<version>`. The running kernel keeps its modules until the next reboot.
+- The kernel and initramfs that were booting until now are kept as `vmlinuz.old` and `initramfs.old`, and the GRUB menu gets a **Kyanite (previous kernel)** entry. If the new kernel does not boot, pick that entry.
+- Systems installed before this feature get that GRUB entry added to their `grub.cfg` (a copy is kept as `grub.cfg.kpkg-bak`).
+- Module directories older than the running, new and previous kernel are removed.
+
+The new kernel runs after a reboot. Kernel updates are skipped, and `kpkg kernel` says why, under proot, in the live ISO, with `--root`, and on aarch64. The boot partition is found on the same disk as the root filesystem and is mounted only while files are copied. Firmware (`linux-firmware`) is not part of kernel updates.

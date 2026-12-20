@@ -76,7 +76,7 @@ hint: install it with: kpkg add ncurses-bin
 - ~~Avoid supply chain attacks to access repo secrets on all 3 repos~~ (mitigated in Kyanite by pinning. More work can be done to avoid very advanced supply chain attacks).
 - Add a first party scan tool for the code and other issues
 - ~~Add some cron like job to autopdate/upgrade~~ (Actions covered, need more coverage)
-- Add updates to core images, like Alpine Kernel LTS for x86 (currently image has to be rebuilt from scratch, do there is no update support outside of the rootfs)
+- ~~Add updates to core images, like Alpine Kernel LTS for x86~~ (kernel done: `kpkg upgrade`, see docs/kpkg.md. Still missing: firmware updates, GRUB itself, a boot counter that falls back to the previous kernel by itself)
 - VPN integration (Specially for rootfs  something similar to whonix -in concept- can be done without that much engineering for sure)
 - Very big security Audit on Kvi and other uutils-extra (~~Current bins are very basic,~~ need to wait for robust impls before full audit)
 - improve users security in proot (insane big update, probably in 1 or 2 months)
