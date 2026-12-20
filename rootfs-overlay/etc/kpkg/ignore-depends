@@ -2,3 +2,33 @@
 # Never install this packages as a dependency of a package (can still be installed manually)
 base-files
 systemd-sysv
+
+# init / session (useless on Android + openbox)
+systemd
+libsystemd-shared
+libpam-systemd
+init-system-helpers
+
+# dbus (daemon and session; libdbus-1-3 stays)
+dbus
+dbus-bin
+dbus-daemon
+dbus-session-bus-common
+dbus-system-bus-common
+dbus-user-session
+
+# dconf (GTK falls back to the "memory" backend, works the same)
+dconf-service
+dconf-gsettings-backend
+
+# Debian essentials that your base doesn't register as installed
+mount
+procps
+ncurses-base
+ncurses-term
+libpam-modules
+libpam-modules-bin
+libpam-runtime
+
+# GNOME icons (optional, saves a lot of space)
+adwaita-icon-theme
