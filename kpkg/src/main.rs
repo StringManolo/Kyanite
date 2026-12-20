@@ -45,8 +45,10 @@ const GITHUB: &str = "https://github.com";
 const MAX_SMALL: u64 = 64 * 1024;
 
 /// Limites anti "bombas" (descompresion / respuestas infinitas).
-const MAX_ENTRY_SIZE: u64 = 256 * 1024 * 1024;
-const MAX_TOTAL_SIZE: u64 = 1024 * 1024 * 1024;
+// Un solo fichero puede ser grande (el binario de Chromium ya supera 300 MB),
+// asi que el limite por entrada es holgado; el total sigue acotando las bombas.
+const MAX_ENTRY_SIZE: u64 = 1024 * 1024 * 1024;
+const MAX_TOTAL_SIZE: u64 = 4 * 1024 * 1024 * 1024;
 
 /// Carpetas reservadas al rootfs de Kyanite. Ningun .deb puede escribir aqui.
 const RESERVED_HOOK_DIRS: [&str; 2] = ["usr/share/kpkg/hooks", "etc/kpkg/hooks.d"];
