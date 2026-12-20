@@ -424,6 +424,31 @@ fn reclaim_tty() {
     }
 }
 
+/// Cuando el lider de sesion de una consola real (ttyAMA0, hvc0, ttyS0; no un pty) termina, el
+/// kernel hace un "vhangup" de ese tty: todos los descriptores abiertos sobre el, incluidos
+/// el 0, 1 y 2 de init, quedan inservibles (lecturas vacias, escrituras con EIO). Un getty
+/// resuelve esto reabriendo el dispositivo. Sin hacerlo, la sesion siguiente (el login tras
+/// el asistente del primer usuario, o tras cerrar sesion) hereda una consola muerta: no
+/// muestra nada ni acepta teclas.
+fn reopen_console() {
+    unsafe {
+        let fd = libc::open(
+            b"/dev/console\0".as_ptr() as *const libc::c_char,
+            libc::O_RDWR | libc::O_NOCTTY,
+        );
+        if fd < 0 {
+            log(&format!("no se pudo reabrir /dev/console: {}", io::Error::last_os_error()));
+            return;
+        }
+        for target in 0..3 {
+            libc::dup2(fd, target);
+        }
+        if fd > 2 {
+            libc::close(fd);
+        }
+    }
+}
+
 // ------------------------------------------------------------
 // SESIONES DE USUARIO (login)
 // ------------------------------------------------------------
@@ -469,6 +494,49 @@ fn has_human_user(passwd: &str) -> bool {
     })
 }
 
+/// Tipo de sistema de ficheros de "/" segun el texto de /proc/mounts (la ultima entrada
+/// de "/" es la que vale: los montajes se apilan).
+fn root_fstype(mounts: &str) -> Option<String> {
+    mounts
+        .lines()
+        .filter_map(|l| {
+            let mut f = l.split_whitespace();
+            let (_dev, mountpoint, fstype) = (f.next()?, f.next()?, f.next()?);
+            if mountpoint == "/" {
+                Some(fstype.to_string())
+            } else {
+                None
+            }
+        })
+        .last()
+}
+
+/// Un rootfs en RAM no guarda nada: lo que se cree en el (usuarios incluidos) se pierde al apagar.
+fn is_volatile_fstype(fstype: &str) -> bool {
+    matches!(fstype, "rootfs" | "tmpfs" | "ramfs")
+}
+
+/// Solo PID 1 (VM o live): bajo proot /proc/mounts es el del anfitrion y no dice nada del rootfs.
+fn root_is_volatile(is_pid1: bool) -> bool {
+    is_pid1
+        && std::fs::read_to_string("/proc/mounts")
+            .ok()
+            .and_then(|m| root_fstype(&m))
+            .map(|t| is_volatile_fstype(&t))
+            .unwrap_or(false)
+}
+
+/// Logica pura: sin usuarios normales en un rootfs en RAM no hay nadie con quien iniciar
+/// sesion (root esta bloqueado), asi que se entra como root, como antes de existir los
+/// usuarios. Un autologin explicito manda siempre.
+fn effective_autologin(explicit: Option<String>, volatile: bool, human_user: bool) -> Option<String> {
+    match explicit {
+        Some(u) => Some(u),
+        None if volatile && !human_user => Some("root".to_string()),
+        None => None,
+    }
+}
+
 fn choose_session(login_exists: bool, shadow_exists: bool, autologin: Option<String>) -> Session {
     if login_exists && shadow_exists {
         Session::Login { autologin }
@@ -477,10 +545,12 @@ fn choose_session(login_exists: bool, shadow_exists: bool, autologin: Option<Str
     }
 }
 
-fn current_session() -> Session {
-    let autologin = std::fs::read_to_string(AUTOLOGIN_PATH)
+fn current_session(is_pid1: bool) -> Session {
+    let explicit = std::fs::read_to_string(AUTOLOGIN_PATH)
         .ok()
         .and_then(|t| parse_autologin(&t));
+    let human_user = has_human_user(&std::fs::read_to_string(PASSWD_PATH).unwrap_or_default());
+    let autologin = effective_autologin(explicit, root_is_volatile(is_pid1), human_user);
     choose_session(
         std::path::Path::new(LOGIN_PATH).exists(),
         std::path::Path::new(SHADOW_PATH).exists(),
@@ -547,10 +617,13 @@ fn ensure_setuid_files() {
 /// ademas deja configurado el autologin.
 fn run_first_run(is_pid1: bool, x86_boot: bool) {
     let args: &[&str] = if is_pid1 { &[] } else { &["--autologin"] };
+    let vm_console = lacks_controlling_tty();
     match start_program(FIRSTRUN_PATH, args, x86_boot, false) {
         Ok(pid) => {
             let _ = supervise(pid);
-            if !lacks_controlling_tty() {
+            if vm_console {
+                reopen_console();
+            } else {
                 reclaim_tty();
             }
         }
@@ -848,11 +921,11 @@ fn main() {
     loop {
         attempts += 1;
 
-        if !force_legacy && first_run_tries < 3 && needs_first_run() {
+        if !force_legacy && first_run_tries < 3 && !root_is_volatile(is_pid1) && needs_first_run() {
             first_run_tries += 1;
             run_first_run(is_pid1, x86_boot);
         }
-        let mut session = if force_legacy { Session::Legacy } else { current_session() };
+        let mut session = if force_legacy { Session::Legacy } else { current_session(is_pid1) };
         if autologin_failed {
             if let Session::Login { autologin } = &mut session {
                 *autologin = None;
@@ -875,6 +948,7 @@ fn main() {
             log_stdio("antes del fork");
         }
 
+        let vm_console = lacks_controlling_tty();
         let started = Instant::now();
         let shell = match start_program(program, &program_args, x86_boot && legacy, legacy) {
             Ok(pid) => pid,
@@ -903,7 +977,11 @@ fn main() {
             }
         };
 
-        if !lacks_controlling_tty() {
+        // En la consola de la VM el kernel cuelga el tty al terminar el lider de sesion
+        // (ver reopen_console); en un pty (proot) basta con recuperar el primer plano.
+        if vm_console {
+            reopen_console();
+        } else {
             reclaim_tty();
         }
 
@@ -1037,6 +1115,32 @@ mod tests {
         assert!(!super::first_run_needed(true, true, true, false, root_only)); // opt-out
         assert!(!super::first_run_needed(true, true, false, true, root_only)); // autologin elegido
         assert!(!super::first_run_needed(true, true, false, false, with_user)); // ya hay usuario
+    }
+
+    #[test]
+    fn root_filesystem_type_is_read_from_the_last_slash_entry() {
+        let m = "rootfs / rootfs rw 0 0\nproc /proc proc rw 0 0\ntmpfs / tmpfs rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n";
+        assert_eq!(super::root_fstype(m), Some("tmpfs".to_string()));
+        assert_eq!(super::root_fstype("/dev/vda1 / ext4 rw 0 0\n"), Some("ext4".to_string()));
+        assert_eq!(super::root_fstype("proc /proc proc rw 0 0\n"), None);
+        assert_eq!(super::root_fstype(""), None);
+        assert!(super::is_volatile_fstype("tmpfs"));
+        assert!(super::is_volatile_fstype("rootfs"));
+        assert!(super::is_volatile_fstype("ramfs"));
+        assert!(!super::is_volatile_fstype("ext4"));
+        assert!(!super::is_volatile_fstype("overlay"));
+    }
+
+    #[test]
+    fn a_ram_system_without_users_enters_as_root() {
+        let root = Some("root".to_string());
+        assert_eq!(super::effective_autologin(None, true, false), root);
+        assert_eq!(super::effective_autologin(None, true, true), None);
+        assert_eq!(super::effective_autologin(None, false, false), None);
+        assert_eq!(
+            super::effective_autologin(Some("alice".to_string()), true, false),
+            Some("alice".to_string())
+        );
     }
 
     #[test]

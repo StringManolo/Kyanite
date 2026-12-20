@@ -79,6 +79,7 @@ hint: install it with: kpkg add ncurses-bin
 - Add updates to core images, like Alpine Kernel LTS for x86 (currently image has to be rebuilt from scratch, do there is no update support outside of the rootfs)
 - VPN integration (Specially for rootfs  something similar to whonix -in concept- can be done without that much engineering for sure)
 - Very big security Audit on Kvi and other uutils-extra (~~Current bins are very basic,~~ need to wait for robust impls before full audit)
+- improve users security in proot (insane big update, probably in 1 or 2 months)
 
 ### Quality Of Life
 - Add better logs to init (translate to english too)
@@ -115,6 +116,7 @@ hint: install it with: kpkg add ncurses-bin
 - ~~Improve copy paste in Kyanite Android~~ (fix termux keyboard bug and PR upstream)
 - ~~Start hardwork on uutils-extra~~
 - Fix network problems on Qemu builds (started after touching the network for hardware images -the dchp-) (Problem is found and related to hostname, makin a fix)
+- Add a print of last release notes (when updating). Same for KyaniteAndroid
 
 ### Dev QOL
 - Cache coreutils to don't have to recompile every time if hash matches, if it dosn't updates the cache with new version. (use lastest stable version, not dev source)
@@ -128,6 +130,8 @@ hint: install it with: kpkg add ncurses-bin
 - ~~/bin/sh points to the init directory. Any Debian package with #!/bin/sh would launch the init directory instead of a shell. That's why the MOTD runs its scripts with /bin/brush. A future solution is to have the init directory, if it's not PID 1, execute brush with the received arguments.~~
 - Program nightly releases when any core dependency updates (requires tracking of them all)
 - Add encrypted and compressedautomatic incremental backups (can be opt-out) and rollbacks with index and dates. (In the future integrate with third party backups)  
+- Fix init for qemu after creating first user
+- Fix ls: cannot open directory '/home': Permission denied and Qemu buiid tsrating as -brush-0.6$ user
 
 ### Size
 - ~~Remove /usr/share/vim/vim91/doc/version9.txt (2 MB)~~
@@ -146,6 +150,10 @@ hint: install it with: kpkg add ncurses-bin
 
 ### Documentation
 - Fix glossary
+- Add users (sudo, visudo, etc)
+- Add /etc/kyanite/autologin
+- Add network
+- Transalate (add screenshots)
 
 
 ### Other
