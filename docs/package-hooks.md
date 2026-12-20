@@ -66,6 +66,22 @@ The hook engine currently provides a closed set of actions:
 
 Paths are relative to the root filesystem.
 
+### Variables
+
+Action arguments can use variables, which `kpkg` expands when the action runs, according to `--arch`:
+
+| Variable | Expands to |
+| --- | --- |
+| `${triplet}` | Debian multiarch triplet: `aarch64-linux-gnu` (arm64), `x86_64-linux-gnu` (amd64), `arm-linux-gnueabihf` (armhf) |
+
+An unknown variable, or an architecture without a known triplet, makes the action fail. This lets one hook serve every architecture:
+
+```text
+[post-install]
+mkdir lib/${triplet}
+symlink /usr/lib/libc.so.6 lib/${triplet}/libc.so.6
+```
+
 Hooks can also add or ignore dependencies.
 
 These actions are declarative; a hook is not an arbitrary shell script.
@@ -79,6 +95,10 @@ The `ca-certificates` package uses native Kyanite functionality to rebuild:
 ```
 
 The `curl` hook adds a dependency on `ca-certificates`, so the certificate bundle is available when curl is installed.
+
+## Compiling with gcc
+
+`gcc` only *recommends* `libc6-dev`, so its hook adds it as a dependency. The `libc6-dev` hook links `/lib/<triplet>/libc.so.6` to the base glibc in `/usr/lib`, because the `libc.so` linker script shipped by `libc6-dev` refers to that multiarch path.
 
 ## Restoring base commands
 

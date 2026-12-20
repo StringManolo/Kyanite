@@ -1,0 +1,3 @@
+# Debian solo *recomienda* libc6-dev para gcc; kpkg ignora Recommends y sin las cabeceras
+# y crt1.o de libc no se puede compilar nada. Se convierte en dependencia real.
+depends libc6-dev

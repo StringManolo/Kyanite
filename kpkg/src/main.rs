@@ -3131,6 +3131,10 @@ fn cmd_cache(ctx: &Ctx, args: &[String]) -> Res<()> {
 //   remove <ruta>                   borra un fichero o enlace (nunca directorios)
 //   chmod <modo-octal> <ruta>
 //   builtin update-ca-certificates  regenera /etc/ssl/certs (implementado en kpkg)
+//
+// Variables en los argumentos de las acciones (se expanden al ejecutar, segun --arch):
+//   ${triplet}   triplete multiarch de Debian: aarch64-linux-gnu, x86_64-linux-gnu,
+//                arm-linux-gnueabihf
 
 #[derive(Default, Clone)]
 struct Hook {
@@ -3292,7 +3296,43 @@ fn parse_mode(s: &str) -> Res<u32> {
     Ok(m)
 }
 
+/// Triplete multiarch de Debian para una arquitectura Debian (`--arch`).
+fn multiarch_triplet(arch: &str) -> Option<&'static str> {
+    match arch {
+        "arm64" => Some("aarch64-linux-gnu"),
+        "amd64" => Some("x86_64-linux-gnu"),
+        "armhf" => Some("arm-linux-gnueabihf"),
+        _ => None,
+    }
+}
+
+/// Expande las variables de un hook (`${triplet}`). Una variable desconocida o una
+/// arquitectura sin triplete es un error: mejor fallar que crear rutas a medias.
+fn expand_hook_vars(ctx: &Ctx, line: &str) -> Res<String> {
+    if !line.contains("${") {
+        return Ok(line.to_string());
+    }
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(i) = rest.find("${") {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 2..];
+        let end = after.find('}').ok_or("unterminated '${' in hook action")?;
+        match &after[..end] {
+            "triplet" => out.push_str(
+                multiarch_triplet(&ctx.arch)
+                    .ok_or_else(|| format!("no multiarch triplet known for arch '{}'", ctx.arch))?,
+            ),
+            other => return Err(format!("unknown hook variable '${{{}}}'", other).into()),
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
 fn run_action(ctx: &Ctx, line: &str) -> Res<()> {
+    let line = &expand_hook_vars(ctx, line)?;
     validate_action(line)?;
     let toks: Vec<&str> = line.split_whitespace().collect();
     let a = &toks[1..];
@@ -4540,6 +4580,34 @@ mod tests {
         assert!(parse_hook("[post-install]\nrm -rf /\n").is_err());
         assert!(parse_hook("[post-install]\nsymlink onlyone\n").is_err());
         assert!(parse_hook("[bogus]\n").is_err());
+    }
+
+    #[test]
+    fn hook_vars() {
+        let mk = |arch: &str| Ctx {
+            root: PathBuf::from("/"),
+            arch: arch.to_string(),
+            mirror: String::new(),
+            security_mirror: String::new(),
+            suite: String::new(),
+            keyring: None,
+            simulate: false,
+            force: false,
+            yes: false,
+            apt: false,
+            no_security: false,
+        };
+        let l = "symlink /usr/lib/libc.so.6 lib/${triplet}/libc.so.6";
+        assert_eq!(
+            expand_hook_vars(&mk("arm64"), l).unwrap(),
+            "symlink /usr/lib/libc.so.6 lib/aarch64-linux-gnu/libc.so.6"
+        );
+        assert!(expand_hook_vars(&mk("amd64"), l).unwrap().contains("x86_64-linux-gnu"));
+        assert!(expand_hook_vars(&mk("armhf"), l).unwrap().contains("arm-linux-gnueabihf"));
+        assert!(expand_hook_vars(&mk("riscv64"), l).is_err());
+        assert!(expand_hook_vars(&mk("arm64"), "mkdir /x/${nope}").is_err());
+        assert!(expand_hook_vars(&mk("arm64"), "mkdir /x/${triplet").is_err());
+        assert_eq!(expand_hook_vars(&mk("arm64"), "mkdir /x").unwrap(), "mkdir /x");
     }
 
     #[test]

@@ -1,0 +1,12 @@
+# El linker script de libc6-dev (/usr/lib/<triplete>/libc.so) apunta a
+# /lib/<triplete>/libc.so.6, pero en Kyanite el glibc base vive en /usr/lib. Sin este
+# enlace gcc/ld falla con "cannot find /lib/<triplete>/libc.so.6".
+# ${triplet} lo expande kpkg segun --arch (aarch64-linux-gnu, x86_64-linux-gnu,
+# arm-linux-gnueabihf).
+
+[post-install]
+mkdir lib/${triplet}
+symlink /usr/lib/libc.so.6 lib/${triplet}/libc.so.6
+
+[post-remove]
+remove lib/${triplet}/libc.so.6
