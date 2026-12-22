@@ -21,7 +21,7 @@ The basic startup flow is:
 1. A launcher enters the root filesystem, typically using PRoot.
 2. The launcher invokes `/bin/sh`.
 3. `/bin/sh` points to `/sbin/init`.
-4. Kyanite init configures the terminal and starts Brush as a login shell.
+4. Kyanite init configures the terminal and, when KyaniteAuth and `/etc/shadow` are present, starts the session at `login`; the user then gets Brush as a login shell. Without them it starts Brush directly. On an interactive first start with no regular user, a first-run assistant can create one.
 5. Init reaps orphaned processes and exits when the shell exits.
 
 When `/bin/sh` is called by a program (`sh -c`, a script or piped commands) and init is not PID 1, it does not start a session: it replaces itself with Brush and passes the arguments on.
@@ -39,7 +39,7 @@ Kyanite starts in one of two ways:
 1. The firmware (BIOS or UEFI) starts GRUB from the `KYBOOT` partition.
 2. GRUB loads the Alpine kernel and initramfs, and mounts the `kyroot` ext4 partition as the root filesystem.
 3. The kernel starts `boot-init` as PID 1. It runs `hw-setup` once (driver coldplug, wired network with DHCP, console keymap) and then replaces itself with `kyanite-init`.
-4. From here the flow is the same as above: init starts Brush.
+4. From here the flow is the same as above.
 
 The live ISO boots a different initramfs that finds the medium, loads the root filesystem from a squashfs and keeps changes in RAM. It also carries an installer (a small Alpine layer) that can erase a disk, install alongside Windows, or install on partitions you choose.
 
@@ -48,6 +48,7 @@ The live ISO boots a different initramfs that finds the medium, loads the root f
 | Component | Responsibility |
 | --- | --- |
 | `kyanite-init` | PID 1, shell startup, terminal and job control, orphan reaping |
+| [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth) | Users and accounts: `login`, `su`, `sudo`, `visudo` and `passwd`. New users get their shell configuration from `/etc/skel` |
 | Brush | Interactive shell |
 | uutils coreutils | Common command-line utilities |
 | [uutils-extra](https://github.com/StringManolo/uutils-extra) | Utilities missing from coreutils, such as `find`, `grep`, `sed`, `ps`, `tar` and `file`, in one multicall binary |

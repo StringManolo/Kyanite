@@ -23,7 +23,7 @@ At a high level, the workflow:
 3. Builds Brush and uutils coreutils for the musl targets.
 4. Fetches and tests the Debian archive keyring.
 5. Assembles the root filesystem and adds the latest `uutils-extra` release.
-6. Adds the glibc runtime (`tools/`).
+6. Adds [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth) (pinned version, signature and checksums verified) and the glibc runtime (`tools/`).
 7. Applies `rootfs-overlay/`.
 8. Precomputes the missing-command hints (`tools/generate-command-hints.sh`).
 9. Generates the base manifest.

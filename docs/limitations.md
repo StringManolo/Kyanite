@@ -7,18 +7,16 @@ This page collects current implementation details that may affect compatibility 
 - Kyanite is distributed in two forms:
   - **Root filesystem archives** (`aarch64`, `x86_64`, `armv7`). They contain no kernel and run on the host kernel, typically through PRoot (Android, Termux) or a container.
   - **Bootable x86_64 images** (virtual-machine disks, a hardware disk image and live ISOs). They include a Linux kernel and initramfs taken from Alpine (`lts`, or `virt` for the VM set), plus GRUB. See [x86_64 images](x86_64-images.md).
-- On the bootable images, the kernel, initramfs and kernel modules live outside the Kyanite base files. `kpkg upgrade` does not update them: a new image is needed.
-- The rootfs has been tested through [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android).
+- On the bootable images, the kernel, initramfs and kernel modules live outside the Kyanite base files.
+- The rootfs has been tested through [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid).
 - Termux users can install through `proot-distro` (see [Installation](installation.md#termux)). udocker still needs further testing.
 - On Android 8 and later, some files under `/proc` may not be readable by applications. Launchers may need to bind replacement files.
 
 ## x86_64 images
 
-- The installer has not been tested on real hardware yet. It can erase a whole disk.
 - Secure Boot is not supported: the bootloader and the kernel are not signed.
 - Wired Ethernet is configured automatically (DHCP). Wi-Fi is available only in the hardware images, and 802.1X networks are not set up.
-- There is currently a DNS bug in the bootable images. See [the workaround](x86_64-images.md#known-issue-dns).
-- Only the `root` user exists.
+- Users, groups, `login` and `sudo` are provided by KyaniteAuth.
 - Kyanite's init does not read `/etc/fstab`, so swap and extra mount points are not available.
 - The images are built from the latest published release of the root filesystem, not from the current commit.
 

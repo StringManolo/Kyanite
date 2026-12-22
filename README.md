@@ -11,6 +11,7 @@ Kyanite is a small Linux system that is easy to carry and easy to use. Its core 
 
 - **Small:** a compact base system, quick to download and start.
 - **Safer by design:** the init system, package manager, shell and core commands are written in Rust. The repository has had an [AI-assisted security audit](SECURITY.md#security-audit).
+- **Multi-user:** users, groups, `login` and `sudo`, provided by [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth).
 - **Lots of software:** `kpkg` installs programs from Debian's repositories.
 - **Familiar:** common commands and an interactive shell, ready to use.
 - **Can Run as an app:** it does not replace your operating system. On Android it is a normal app; on Linux it runs inside a folder.
@@ -80,6 +81,7 @@ The [usage guide](docs/usage.md) and the [kpkg guide](docs/kpkg.md) have more ex
 | [Brush](https://github.com/reubeno/brush) | The shell: the program where you type commands |
 | [uutils coreutils](https://github.com/uutils/coreutils) | Everyday commands such as `ls` and `cp`, written in Rust |
 | [uutils-extra](https://github.com/StringManolo/uutils-extra) | More commands written in Rust, such as `find`, `grep`, `sed`, `ps`, `tar`, `file` and `free` |
+| [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth) | Users and accounts: `login`, `su`, `sudo`, `visudo` and `passwd` |
 | `kpkg` | The package manager: installs and removes programs from Debian |
 | glibc runtime | Lets Debian programs run |
 | [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | A lightweight Vim-style text editor |
@@ -88,7 +90,7 @@ Want to know how the pieces fit together? Read the [architecture guide](docs/arc
 
 ## Desktop (work in progress)
 
-[KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) is a graphical desktop for Kyanite: Openbox plus a panel and wallpaper manager written in Rust. It is planned as an optional feature of the Android app and, later, of the images.
+[KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) is a graphical desktop for Kyanite: Openbox plus a panel and wallpaper manager written in Rust. It is already included in [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid). Kyanite itself does not include it yet; it will in the future.
 
 ## Documentation
 
@@ -98,6 +100,7 @@ Want to know how the pieces fit together? Read the [architecture guide](docs/arc
 | [Android guide](docs/android.md) | Using Kyanite on your phone |
 | [Installation](docs/installation.md) | Step-by-step installation on Android, Windows, Linux, Termux and Docker |
 | [x86_64 images](docs/x86_64-images.md) | Disk images for PCs and virtual machines (QEMU, VirtualBox, VMware) |
+| [Users and accounts](docs/users.md) | First run, `sudo` and login options |
 | [Usage](docs/usage.md) | Shell environment and customization |
 | [Package manager (`kpkg`)](docs/kpkg.md) | Commands, options and package management |
 | [Package hooks](docs/package-hooks.md) | How Kyanite configures packages |

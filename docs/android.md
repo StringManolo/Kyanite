@@ -16,6 +16,8 @@ An Android app that runs Kyanite with a built-in terminal. It uses PRoot, so no 
 
 On a new installation, Kyanite is installed and started automatically in **System + Normal** mode. You can change this at any time with the ⚙ button.
 
+Kyanite has Linux users, groups and `sudo`, and a first-run assistant creates your user. Under PRoot, users are not a security boundary.
+
 ## Ways to run Kyanite
 
 | Mode | What happens |
@@ -40,16 +42,20 @@ You can also choose between **System** (your installed Kyanite) and **LiveCD** (
 - A switch to cut the app's network access.
 - Scheduled wipe of the data.
 
-## Firewall (2.0 preview)
+## Firewall
 
-The 2.0 preview releases add a firewall built on a modified PRoot. It is still in development:
+The app includes a firewall built on a modified PRoot:
 
 - Rules by program, port, address or domain, organized in groups, with import and export.
 - Optional HTTP/1.x and HTTPS inspection with a certificate authority created by the app, content rules and live editing of traffic.
 - Public ports in front of servers you run inside an environment ([guide](https://github.com/StringManolo/KyaniteAndroid/blob/main/docs/INCOMING.md)).
 - The `kyanite-firewall` command, to manage rules from scripts.
 
-See the [releases](https://github.com/StringManolo/KyaniteAndroid/releases) for the notes of each preview.
+See the [releases](https://github.com/StringManolo/KyaniteAndroid/releases) for the notes of each version.
+
+## Desktop
+
+The app includes a graphical desktop (Openbox, panels, an app store, a file manager and sound), with no Termux:X11 needed. Enable it in Settings > Desktop. It has no GPU acceleration.
 
 ## Good to know
 

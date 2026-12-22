@@ -74,7 +74,7 @@ It is slow without acceleration. Optionally, turn on the Windows feature *Window
 4. Press **START**. When Rufus asks, choose **DD Image mode**, and confirm.
 5. Restart the PC, open its boot menu and start from the USB stick.
 
-Before booting a real PC, read [x86_64 images](x86_64-images.md): Secure Boot must be off, and the installer has not been tested on real hardware yet.
+Before booting a real PC, read [x86_64 images](x86_64-images.md): Secure Boot must be off.
 
 ## Linux
 
@@ -205,7 +205,7 @@ For a graphical window instead of VNC, this is the author's own setup:
 
 1. Install Termux and Termux:X11.
 2. Run in Termux: `termux-x11 :0 -listen tcp -ac`
-3. In [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android), with an Alpine rootfs, run:
+3. In [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid), with an Alpine system, run:
 
 ```sh
 apk add qemu-ui-gtk

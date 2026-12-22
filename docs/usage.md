@@ -4,7 +4,7 @@ This guide covers the interactive shell environment included with Kyanite and th
 
 ## Starting a session
 
-Kyanite's `/bin/sh` points to `/sbin/init`. Init configures the terminal and starts Brush as an interactive login shell.
+Kyanite's `/bin/sh` points to `/sbin/init`. Init configures the terminal and, when KyaniteAuth is present, starts the session at `login`. The user gets Brush as an interactive login shell.
 
 When the shell exits, init exits and the session ends.
 
@@ -18,6 +18,8 @@ When the shell exits, init exits and the session ends.
 | `/etc/motd` | Optional static text printed after the MOTD scripts |
 | `/etc/kyanite/logo/` | Banners displayed by the logo MOTD script |
 | `/etc/os-release` | Distribution name and build version |
+
+New users get a copy of the default shell configuration from `/etc/skel`.
 
 The default files are maintained in the repository's [`rootfs-overlay/`](../rootfs-overlay/) directory.
 

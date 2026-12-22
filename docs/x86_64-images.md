@@ -4,8 +4,6 @@ Kyanite also ships ready-to-use disk images for x86_64: PCs, virtual machines an
 
 For step-by-step instructions (VirtualBox, VMware, QEMU, Rufus and USB sticks), see the [installation guide](installation.md). Looking for the root filesystem archives (`aarch64` / `x86_64` / `armv7`) instead? See the [installation guide](installation.md).
 
-> ⚠️ The installer included in the live ISO has **not been tested on real hardware yet** and can permanently delete all your files. If you do not know what you are doing, do not run it. Back up your data first.
-
 ## Which file do I need?
 
 | I want to... | File |
@@ -81,16 +79,6 @@ Wired Ethernet is configured automatically with DHCP at boot (address, route and
 
 The kernel option `kyanite.net=off` disables the automatic setup.
 
-### Known issue: DNS
-
-There is currently a DNS bug in the bootable images (the root filesystem archives are not affected). If names do not resolve (for example, `kpkg update` fails with `Dns Failed`), set a DNS server by hand:
-
-```sh
-echo 'nameserver 1.1.1.1' > /etc/resolv.conf
-```
-
-Use any DNS server you prefer. The network scripts rewrite this file, so you may need to repeat this.
-
 ### Wi-Fi
 
 Only in the hardware images (they include the firmware and the Wi-Fi tools). At boot, Kyanite connects by itself to a network you saved before, without delaying the boot.
@@ -118,5 +106,4 @@ Installed systems and the disk image update their kernel from inside with `kpkg 
 ### Not included
 
 - Secure Boot support.
-- Users other than `root`.
 - Swap and extra mount points (init does not read `/etc/fstab`).

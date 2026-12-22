@@ -41,10 +41,9 @@ Kyanite runs in two kinds of environments. Their security properties are very di
 
 **Bootable x86_64 images (virtual machines and real PCs).** Kyanite runs its own kernel, but the images are not hardened yet:
 
-- The console starts a root shell directly. There is no login prompt or password, and `root` is the only user. Anyone with access to the console has full control. Login and users are planned before 1.0.
+- Images that include KyaniteAuth start the console at `login`, and regular users can use `sudo`. A live system with no regular user yet enters as `root` automatically, so anyone with access to its console has full control.
 - Secure Boot is not supported: the bootloader and the kernel are not signed.
-- The kernel, initramfs, kernel modules and firmware come from Alpine and live outside the files managed by `kpkg`. `kpkg upgrade` does not update them, so kernel security fixes require a new image.
-- The installer in the live ISO can erase whole disks and has not been tested on real hardware yet.
+- The kernel, initramfs, kernel modules and firmware come from Alpine and live outside the files managed by `kpkg`.
 - The disks are not encrypted.
 - Wi-Fi (hardware images): `wpa_supplicant` runs as root, without a sandbox. It comes from Alpine, with its own libraries, and `kpkg upgrade` does not update it. Saved networks are in `/etc/kyanite/wifi.conf` (readable by root only) with their passwords in clear text, on a disk that is not encrypted. The system joins a saved network by itself, so an access point that copies the name of a saved network can attract the connection.
 
@@ -85,6 +84,11 @@ Hooks:
 
 - Package-specific setup is done by declarative hooks, never by running package scripts. A hook can only use a closed set of actions, all confined to the target root (paths are normalized and symlink targets checked; no setuid/setgid/sticky modes; directories are never removed). Hook directories are trusted like any other root-owned configuration.
 
+Kernel updates (x86_64 bootable images):
+
+- The kernel manifest is signed with the Kyanite release key and verified first; the bundle is then checked against the signed SHA256 and unpacked with the same restricted extraction used for packages.
+- Only a newer kernel is installed. The previous one is kept, with its own GRUB entry.
+
 Base system updates:
 
 - `kpkg update` offers updates only for `vX.Y.Z` release tags; development builds are never updated.
@@ -115,11 +119,8 @@ These are known gaps, tracked in the project roadmap.
 
 | Limitation | Impact | Status |
 |---|---|---|
-| The console of the bootable images starts a root shell with no login or password; `root` is the only user | Anyone with console access (or access to the virtual machine's console) has full control | Open (login and users planned before 1.0) |
 | Secure Boot is not supported | The bootloader and kernel are not signed, so the boot chain is not protected against tampering | Open |
 | Disks of the bootable images are not encrypted | Anyone with physical access to the disk can read its contents | Open |
-| The installer can erase whole disks and has not been tested on real hardware | Possible data loss | Open (testing in progress) |
-| Kernel, initramfs, modules and firmware are not updated by `kpkg upgrade` | Kernel security fixes require a new image | Open |
 | `wpa_supplicant` and its libraries (musl, OpenSSL) come from Alpine and are not updated by `kpkg upgrade` | Security fixes for the Wi-Fi stack require a new image | Open |
 | Wi-Fi passwords are stored in clear text in `/etc/kyanite/wifi.conf` (readable by root only) | Anyone with access to the disk can read them (the disks are not encrypted) | Open |
 | Saved networks are joined automatically, including open ones | A rogue access point with the same name can attract the connection | By design |
@@ -137,7 +138,7 @@ These are known gaps, tracked in the project roadmap.
 
 ## Supported versions
 
-Kyanite is pre-1.0. Security fixes are applied to the `main` branch and published in the next release; older releases are not patched. Bootable images are not updated in place: a fix that touches the kernel or the boot files requires building a new image.
+Kyanite is pre-1.0. Security fixes are applied to the `main` branch and published in the next release; older releases are not patched.
 
 ## Verifying releases
 
