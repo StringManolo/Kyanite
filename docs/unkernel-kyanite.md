@@ -1,17 +1,17 @@
 # UnkernelKyanite
 
-UnkernelKyanite runs Kyanite in a web browser. It provides a browser-based way to use the Kyanite environment without installing a conventional Linux system on the host. It is not equivalent to a native installation: the browser, the WebAssembly/runtime layer, and the network relay impose additional restrictions.
+UnkernelKyanite is a very limited demo of Kyanite that runs in a web browser, with nothing to install. It is not equivalent to a native installation: the browser, the WebAssembly/runtime layer, and the network relay impose additional restrictions.
 
 ## How it works
 
 At a high level, the environment consists of:
 
 1. **The browser**, which downloads and runs the web application and hosts the Kyanite runtime.
-2. **The Kyanite environment**, running inside the browser's execution environment (for example, through WebAssembly, where used by the build).
+2. **The Kyanite environment**, with a real Linux kernel compiled to WebAssembly.
 3. **The Wisp connection**, which carries supported network streams from the browser to the relay over WebSocket.
 4. **The Cloudflare Worker**, which opens outbound TCP connections to destination servers and relays their data.
 
-The exact browser-side runtime, filesystem implementation, and persistence behavior depend on the UnkernelKyanite frontend build. Do not assume that browser storage is a permanent disk or that browser execution has the same privileges as a normal Linux host.
+Do not assume that browser storage is a permanent disk or that browser execution has the same privileges as a normal Linux host.
 
 ## Inside the image
 

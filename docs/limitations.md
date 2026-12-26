@@ -1,6 +1,6 @@
 # Known limitations and compatibility notes
 
-This page collects current implementation details that may affect compatibility or expected behavior. It is intended as a technical reference.
+What may affect compatibility or behave differently from what you expect.
 
 ## Runtime and platform
 
@@ -16,7 +16,6 @@ This page collects current implementation details that may affect compatibility 
 
 - Secure Boot is not supported: the bootloader and the kernel are not signed.
 - Wired Ethernet is configured automatically (DHCP). Wi-Fi is available only in the hardware images, and 802.1X networks are not set up.
-- Users, groups, `login` and `sudo` are provided by KyaniteAuth.
 - Kyanite's init does not read `/etc/fstab`, so swap and extra mount points are not available.
 - The images are built from the latest published release of the root filesystem, not from the current commit.
 

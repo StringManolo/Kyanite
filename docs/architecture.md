@@ -1,6 +1,6 @@
 # Architecture
 
-Kyanite is a minimal Linux root filesystem built around a small set of Rust-based core components and a Debian-compatible package environment.
+Kyanite is a lightweight Linux system with its core components written in Rust and access to Debian packages.
 
 ## System overview
 
@@ -11,6 +11,7 @@ The preinstalled Rust components are statically linked against musl:
 - Brush
 - uutils coreutils
 - uutils-extra
+- KyaniteAuth
 
 The root filesystem also includes a glibc runtime for dynamically linked Debian packages.
 

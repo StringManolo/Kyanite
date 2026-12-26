@@ -1,6 +1,6 @@
 # kpkg
 
-`kpkg` is Kyanite's package manager. It provides an apk-style command-line interface while installing packages from Debian repositories. It also offers an apt-compatible mode.
+`kpkg` is Kyanite's package manager. It provides an apk-style command-line interface while installing packages from Debian repositories. It also offers an apt-compatible mode, and `apk` works as a shell alias.
 
 ## Quick start
 

@@ -62,6 +62,7 @@ The prompt shows the user, host and folder, the Git branch inside a repository, 
 | Command | What it does |
 | --- | --- |
 | `apk`, `pkg`, `kp`, `kpk` | Same as `kpkg` |
+| `apt`, `apt-get` | `kpkg` with `apt` syntax |
 | `update` | `kpkg update && kpkg upgrade` |
 | `ll`, `la`, `..`, `...` | Listing and folder shortcuts |
 | `c`, `cl`, `clear` | Clear the screen (`cl` also lists files) |

@@ -17,8 +17,9 @@ Local hook overrides are stored in:
 ```text
 /etc/kpkg/hooks.d/
 ```
-  
-Global hook ignored are stored in:  
+
+Dependencies ignored for every package are listed in:
+
 ```text
 /etc/kpkg/ignore-depends
 ```
@@ -82,8 +83,6 @@ mkdir lib/${triplet}
 symlink /usr/lib/libc.so.6 lib/${triplet}/libc.so.6
 ```
 
-Hooks can also add or ignore dependencies.
-
 These actions are declarative; a hook is not an arbitrary shell script.
 
 ## Example: CA certificates
@@ -134,4 +133,4 @@ A useful test cycle includes:
 4. Removing the package and checking cleanup behavior.
 5. Testing any dependencies introduced by the hook.
 
-Consult the hook examples and implementation in the source tree for the exact grammar. This guide lists the action families but does not define parser syntax.
+See the hooks in [`rootfs-overlay/usr/share/kpkg/hooks/`](../rootfs-overlay/usr/share/kpkg/hooks/) for real examples.

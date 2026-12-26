@@ -8,7 +8,7 @@ An Android app that runs Kyanite with a built-in terminal. It uses PRoot, so no 
 
 ## Install
 
-1. [Download the latest APK](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk).
+1. Download the latest APK: [64-bit](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk) (most phones) or [32-bit](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/kyanite_v7.apk) (older phones).
 2. Open the file and install it. Android may ask you to allow installing from this source.
 3. Updates always need your confirmation. They must be signed with the same key as the installed version.
 
@@ -24,7 +24,7 @@ Kyanite has Linux users, groups and `sudo`, and a first-run assistant creates yo
 | --- | --- |
 | **Normal** | Your changes are kept between sessions. |
 | **Ephemeral** | Everything is erased when you exit. It uses temporary storage on disk, so remnants may remain on flash storage. |
-| **VM** | Experimental. Runs in an emulated machine (QEMU): much slower, but writes nothing to disk. |
+| **VM** | Experimental. Runs in an emulated machine (QEMU): much slower, but writes nothing to disk. Not available in the 32-bit app. |
 
 You can also choose between **System** (your installed Kyanite) and **LiveCD** (the system shipped with the app, like a live CD).
 
@@ -44,10 +44,9 @@ You can also choose between **System** (your installed Kyanite) and **LiveCD** (
 
 ## Firewall
 
-The app includes a firewall built on a modified PRoot:
+The app includes a firewall built on a modified PRoot. It is off by default and does not work in VM mode.
 
-- Rules by program, port, address or domain, organized in groups, with import and export.
-- Optional HTTP/1.x and HTTPS inspection with a certificate authority created by the app, content rules and live editing of traffic.
+- Control which programs can connect to the internet, and optionally inspect and edit their web traffic.
 - Public ports in front of servers you run inside an environment ([guide](https://github.com/StringManolo/KyaniteAndroid/blob/main/docs/INCOMING.md)).
 - The `kyanite-firewall` command, to manage rules from scripts.
 
@@ -55,10 +54,10 @@ See the [releases](https://github.com/StringManolo/KyaniteAndroid/releases) for 
 
 ## Desktop
 
-The app includes a graphical desktop (Openbox, panels, an app store, a file manager and sound), with no Termux:X11 needed. Enable it in Settings > Desktop. It has no GPU acceleration.
+The app includes a graphical desktop (Openbox, panels, an app store, a file manager and sound), with no Termux:X11 needed. Enable it in Settings > Desktop. The first time, it installs a few programs, so it needs an internet connection and can take some minutes. It has no GPU acceleration.
 
 ## Good to know
 
 - PRoot is **not** a security boundary. For stronger isolation, use VM mode.
 - Android 12 and later may kill background processes. If your sessions end in the background, look for the "phantom process killer" setting.
-- Once inside, use `kpkg` to install software. See the [kpkg guide](kpkg.md).
+- Once inside, use `apt`, `apk` or `kpkg` to install software. See the [kpkg guide](kpkg.md).

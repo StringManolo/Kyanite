@@ -15,7 +15,7 @@ Short explanations of technical words used in the Kyanite documentation.
 | **Repository** | An online collection of packages. Kyanite uses Debian's repositories. |
 | **Debian** | A well-known Linux distribution with a very large collection of packages. |
 | **Init** | The first program started by the system. It starts the shell and keeps things running. |
-| **PRoot** | A tool that runs a Linux system inside a folder, without special permissions. Kyanite runs this way on Android and in Termux. |
+| **PRoot** | A tool that runs a Linux system inside a folder, without special permissions. Kyanite can run this way on Android, Linux and Termux. |
 | **Rust** | A programming language designed to prevent many memory-related bugs, which are a common source of security problems. |
 | **musl and glibc** | Two C libraries that programs need in order to run. Kyanite's own tools use musl; Debian packages use glibc. Both are included. |
 | **Architecture** | The type of processor. `aarch64` (ARM64) is common in phones; `x86_64` (AMD64) in most PCs. |

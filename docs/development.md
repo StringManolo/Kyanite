@@ -34,7 +34,7 @@ It runs on pushes to `main`, on `vX.Y.Z` tags and manually.
 
 ## Build prerequisites
 
-The currently documented local prerequisites are:
+To build locally you need:
 
 - A Rust toolchain
 - The required Rust musl targets
