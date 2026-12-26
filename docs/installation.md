@@ -57,11 +57,11 @@ On Windows, Kyanite runs as a virtual machine, or from a USB stick on a real PC.
 ### QEMU
 
 1. Install QEMU for Windows from the [official download page](https://www.qemu.org/download/#windows).
-2. Download `kyanite-x86_64.img` (or `kyanite-x86_64.img.zip` and extract it).
+2. Download `kyanite-x86_64.img.zip` and extract it.
 3. Open PowerShell in the folder with the image and run:
 
 ```powershell
-& "C:\Program Files\qemu\qemu-system-x86_64.exe" -m 1G -drive file=kyanite-x86_64.img,format=raw
+& "C:\Program Files\qemu\qemu-system-x86_64.exe" -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw
 ```
 
 It is slow without acceleration. Optionally, turn on the Windows feature *Windows Hypervisor Platform* and add `-accel whpx` to the command.
@@ -125,10 +125,10 @@ A launcher may need additional bindings depending on the host environment.
 
 ### QEMU
 
-QEMU runs the x86_64 disk image as a virtual machine.
+QEMU runs the x86_64 disk image as a virtual machine. Download `kyanite-x86_64.img.zip`, extract it and run:
 
 ```sh
-qemu-system-x86_64 -m 1G -drive file=kyanite-x86_64.img,format=raw
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw
 ```
 
 Add `-enable-kvm` if your CPU and kernel support it: it is much faster. The image is in the release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest).
@@ -196,7 +196,7 @@ This is experimental, and slow: QEMU emulates a whole PC to run the x86_64 image
 pkg install qemu-system-x86-64-headless unzip curl
 curl -LO https://github.com/StringManolo/Kyanite/releases/download/qemuTest/kyanite-x86_64.img.zip
 unzip kyanite-x86_64.img.zip
-qemu-system-x86_64 -m 1G -drive file=kyanite-x86_64.img,format=raw -vnc 127.0.0.1:0
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw -vnc 127.0.0.1:0
 ```
 
 Open a VNC viewer app on the phone and connect to `127.0.0.1:5900`.
@@ -211,7 +211,7 @@ For a graphical window instead of VNC, this is the author's own setup:
 apk add qemu-ui-gtk
 unset SDL_VIDEODRIVER
 export DISPLAY=127.0.0.1:0
-qemu-system-x86_64 -m 1G -drive file=kyanite-x86_64.img,format=raw -display gtk -vga std
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw -display gtk -vga std
 ```
 
 4. Open the Termux:X11 app.
@@ -227,6 +227,6 @@ docker run --rm -it kyanite /bin/sh -l
 
 ## Startup behavior
 
-`/bin/sh` is a symlink to `/sbin/init`. When the launcher starts `/bin/sh`, Kyanite init starts Brush as an interactive login shell. When a program calls `sh -c`, runs a script or pipes commands into `sh`, init hands them directly to Brush, so scripts behave as expected.
+`/bin/sh` is a symlink to `/sbin/init`. When the launcher starts `/bin/sh`, Kyanite init opens a session: you log in and get Brush as your shell. On the first interactive start, if there is no regular user yet, an assistant offers to create one. When a program calls `sh -c`, runs a script or pipes commands into `sh`, init hands them directly to Brush, so scripts behave as expected.
 
 For more about the shell and login environment, see the [usage guide](usage.md).

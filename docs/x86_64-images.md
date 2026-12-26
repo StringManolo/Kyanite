@@ -8,7 +8,7 @@ For step-by-step instructions (VirtualBox, VMware, QEMU, Rufus and USB sticks), 
 
 | I want to... | File |
 |---|---|
-| Try Kyanite in QEMU | `kyanite-x86_64.img` |
+| Try Kyanite in QEMU | `kyanite-x86_64.img.zip` (extract it first) |
 | Use VirtualBox | `kyanite-x86_64.vdi` |
 | Use VMware | `kyanite-x86_64.vmdk` |
 | Write a USB stick with Rufus, **no** firmware included | `kyanite-x86_64.img.zip` |
