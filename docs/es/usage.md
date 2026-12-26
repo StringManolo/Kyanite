@@ -1,74 +1,94 @@
 # Uso
 
-Esta guía cubre el entorno de shell interactiva incluido en Kyanite y las principales formas de personalizarlo.
+Cómo es la shell de Kyanite y cómo personalizarla.
 
 ## Iniciar una sesión
 
-`/bin/sh` de Kyanite apunta a `/sbin/init`. Init configura la terminal e inicia Brush como shell interactiva de inicio de sesión.
+`/bin/sh` apunta a `/sbin/init`. Init prepara la terminal y, si KyaniteAuth está presente, empieza por `login`. Después se abre Brush como shell interactiva de inicio de sesión.
 
-Cuando la shell termina, init termina y la sesión finaliza.
+Al salir de la shell, init termina y se cierra la sesión.
 
-## Archivos de configuración de la shell
+## Archivos de configuración
 
-| Ruta | Propósito |
+| Ruta | Para qué sirve |
 | --- | --- |
 | `/etc/profile` | Perfil de inicio de sesión; muestra el MOTD y carga `~/.bashrc` |
-| `/root/.bashrc` | Prompt, ajustes del historial, alias y funciones auxiliares |
+| `/root/.bashrc` | Prompt, historial, alias y funciones |
 | `/etc/update-motd.d/` | Scripts que generan el mensaje del día |
-| `/etc/motd` | Texto estático opcional que se muestra después de los scripts del MOTD |
-| `/etc/kyanite/logo.txt` | Logo ASCII que muestra el script del MOTD del logo |
-| `/etc/os-release` | Nombre de la distribución y versión de la compilación |
+| `/etc/motd` | Texto fijo opcional que se muestra después |
+| `/etc/kyanite/logo/` | Logotipos que muestra el script del MOTD |
+| `/etc/os-release` | Nombre de la distribución y versión |
 
-Los archivos predeterminados se mantienen en el directorio [`rootfs-overlay/`](../../rootfs-overlay/) del repositorio.
+Los usuarios nuevos reciben una copia de la configuración predeterminada desde `/etc/skel`.
+
+Los archivos originales están en [`rootfs-overlay/`](../../rootfs-overlay/).
 
 ## Personalizar el mensaje del día
 
-Los scripts del MOTD se ejecutan por orden de nombre de archivo desde `/etc/update-motd.d/`.
+Los scripts de `/etc/update-motd.d/` se ejecutan por orden de nombre: el logotipo (`00-logo`), un resumen del sistema (`10-info`) y unos consejos rápidos (`90-hints`).
 
-Para desactivar un script conservando el archivo:
+Para desactivar uno sin borrarlo:
 
 ```sh
 chmod -x /etc/update-motd.d/00-logo
 ```
 
-Para añadir un mensaje estático:
+Para añadir un mensaje fijo:
 
 ```sh
-printf '%s\n' 'Welcome to Kyanite' > /etc/motd
+printf '%s\n' 'Te damos la bienvenida a Kyanite' > /etc/motd
 ```
 
-Para silenciar el MOTD en tu inicio de sesión:
+Para que no se te muestre al iniciar sesión:
 
 ```sh
 touch ~/.hushlogin
 ```
 
-Los colores se desactivan cuando `NO_COLOR` está definida o `TERM` es `dumb`.
+Los colores se desactivan si existe `NO_COLOR` o si `TERM` es `dumb`.
 
-Los scripts del MOTD se ejecutan con `/bin/brush`, por lo que no necesitan una línea shebang `#!/bin/sh`.
+Estos scripts se ejecutan con `/bin/brush`, así que no necesitan la línea `#!/bin/sh`.
 
-## Personalizar el logo
+## Cambiar el logotipo
 
-Sustituye `/etc/kyanite/logo.txt` por tu propio texto ya coloreado.
+Los logotipos son archivos ya coloreados llamados `/etc/kyanite/logo/banner-<ancho>.<truecolor|256>.ans`. El script elige el más grande que quepa en la terminal, hasta `KYANITE_BANNER_MAX` (24 por defecto). En terminales sin 256 colores no se muestra. Para usar el tuyo, sustituye esos archivos o edita `/etc/update-motd.d/00-logo`.
 
-Por ejemplo, si `chafa` está instalado:
+## Prompt e historial
+
+El prompt muestra el usuario, el equipo, la carpeta, la rama de Git si estás en un repositorio y el código de salida del último comando fallido. El historial es prácticamente ilimitado y se guarda tras cada comando.
+
+## Alias y comandos de ayuda
+
+| Comando | Qué hace |
+| --- | --- |
+| `apk`, `pkg`, `kp`, `kpk` | Lo mismo que `kpkg` |
+| `apt`, `apt-get` | `kpkg` con la sintaxis de `apt` |
+| `update` | `kpkg update && kpkg upgrade` |
+| `ll`, `la`, `..`, `...` | Atajos para listar y cambiar de carpeta |
+| `c`, `cl`, `clear` | Limpian la pantalla (`cl` además lista los archivos) |
+| `q`, `quit` | Salir |
+| `mkcd CARPETA` | Crea una carpeta y entra en ella |
+| `extract ARCHIVO...` | Descomprime la mayoría de los formatos |
+| `gacp "mensaje"` | Git add, commit y push |
+
+La lista completa está en `/root/.bashrc`.
+
+## Editores
+
+[`kvi`](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) es lo que se abre con `v`, `vi` y `vim`. Si instalas el `vim` de Debian (`apt install vim`), pasa a usarse Vim, y al desinstalarlo vuelve `kvi`.
+
+`kvi` puede completar texto con IA. Consulta [qué se envía y adónde](../../SECURITY.md#ai-completion-in-kvi) (en inglés).
+
+## Comandos que faltan
+
+Si escribes un comando conocido que no está instalado, la shell te dice qué paquete lo trae, por ejemplo `kpkg add ncurses-bin`. Algunas funciones de ayuda necesitan instalar antes:
 
 ```sh
-chafa --size=36x --colors=256 logo.png > /etc/kyanite/logo.txt
+apt install git curl unzip
 ```
 
-## Alias y comandos auxiliares
-
-El `.bashrc` predeterminado incluye un prompt, la configuración del historial, alias y funciones auxiliares como `extract` y `gacp`.
-
-Algunos de los comandos que usan las funciones auxiliares se instalan por separado. Por ejemplo:
-
-```sh
-kpkg add tar git curl unzip
-```
-
-Consulta la [guía de kpkg](kpkg.md) para instalar y gestionar paquetes.
+Para instalar y gestionar paquetes, consulta la [guía de kpkg](kpkg.md).
 
 ## Entorno
 
-Normalmente, un lanzador define variables de entorno como `HOME`, `USER`, `LOGNAME`, `TERM`, `LANG` y `PATH`. Los valores exactos pueden variar según la terminal y la integración con el anfitrión.
+El lanzador suele definir variables como `HOME`, `USER`, `LOGNAME`, `TERM`, `LANG` y `PATH`. Sus valores pueden variar según la terminal y el sistema anfitrión.

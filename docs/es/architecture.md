@@ -1,74 +1,76 @@
 # Arquitectura
 
-Kyanite es un sistema de archivos raíz de Linux mínimo, construido en torno a un pequeño conjunto de componentes básicos escritos en Rust y un entorno de paquetes compatible con Debian.
+Kyanite es un sistema Linux ligero con sus componentes principales escritos en Rust y acceso a los paquetes de Debian.
 
-## Visión general del sistema
+## Visión general
 
-Los componentes de Rust preinstalados están enlazados estáticamente con musl:
+Los componentes en Rust que vienen preinstalados están enlazados estáticamente con musl:
 
-- Kyanite init
+- El init de Kyanite
 - `kpkg`
 - Brush
 - uutils coreutils
+- uutils-extra
+- KyaniteAuth
 
-El sistema de archivos raíz también incluye un runtime glibc para los paquetes de Debian enlazados dinámicamente.
+El rootfs incluye además glibc para los paquetes de Debian, que usan enlace dinámico.
 
 ## Secuencia de arranque
 
-El flujo básico de arranque es:
-
-1. Un lanzador entra en el sistema de archivos raíz, normalmente con PRoot.
-2. El lanzador invoca `/bin/sh`.
+1. Un lanzador entra en el rootfs, normalmente con PRoot.
+2. El lanzador ejecuta `/bin/sh`.
 3. `/bin/sh` apunta a `/sbin/init`.
-4. Kyanite init configura la terminal e inicia Brush como shell de inicio de sesión.
-5. Init recoge los procesos huérfanos y termina cuando termina la shell.
+4. El init de Kyanite prepara la terminal y, si existen KyaniteAuth y `/etc/shadow`, empieza por `login`; después, el usuario obtiene Brush como shell de inicio de sesión. Si no, abre Brush directamente. En el primer arranque interactivo sin usuarios normales, un asistente puede crear uno.
+5. Init recoge los procesos huérfanos y termina cuando se cierra la shell.
 
-Init se ejecuta como PID 1 dentro del entorno de Kyanite.
+Cuando un programa llama a `/bin/sh` (`sh -c`, un script o una tubería) e init no es el PID 1, no abre una sesión: se sustituye por Brush y le pasa los argumentos.
 
-## Rutas de arranque
+Dentro del entorno de Kyanite, init se ejecuta como PID 1.
 
-Kyanite arranca de una de estas dos formas:
+## Formas de arrancar
 
-**Bajo un lanzador (PRoot, contenedor).** Es la secuencia anterior. El anfitrión aporta el kernel.
+**Con un lanzador (PRoot o contenedor).** Es la secuencia anterior. El kernel lo pone el anfitrión.
 
-**Desde una imagen x86_64 arrancable (máquina virtual o PC real).**
+**Desde una imagen x86_64 (máquina virtual o PC real).**
 
-1. El firmware (BIOS o UEFI) inicia GRUB desde la partición `KYBOOT`.
-2. GRUB carga el kernel y el initramfs de Alpine, y monta la partición ext4 `kyroot` como sistema de archivos raíz.
-3. El kernel inicia `boot-init` como PID 1. Este ejecuta `hw-setup` una vez (detección de controladores, red por cable con DHCP y distribución de teclado de la consola) y después se reemplaza por `kyanite-init`.
-4. A partir de aquí el flujo es el mismo que el anterior: init inicia Brush.
+1. El firmware (BIOS o UEFI) arranca GRUB desde la partición `KYBOOT`.
+2. GRUB carga el kernel y el initramfs de Alpine, y monta como raíz la partición ext4 `kyroot`.
+3. El kernel ejecuta `boot-init` como PID 1. Este lanza `hw-setup` una vez (controladores, red por cable con DHCP y teclado de la consola) y se sustituye por `kyanite-init`.
+4. A partir de aquí, la secuencia es la misma.
 
-La ISO live arranca un initramfs distinto que localiza el medio, carga el sistema de archivos raíz desde un squashfs y guarda los cambios en RAM. También incluye un instalador (una pequeña capa de Alpine) que puede borrar un disco, instalar junto a Windows o instalar en las particiones que elijas.
+El live ISO usa otro initramfs, que localiza el medio, carga el rootfs desde un squashfs y mantiene los cambios en RAM. Incluye además un instalador (una pequeña capa de Alpine) que puede borrar un disco, instalar junto a Windows o instalar en las particiones que elijas.
 
 ## Componentes principales
 
-| Componente | Responsabilidad |
+| Componente | De qué se encarga |
 | --- | --- |
-| `kyanite-init` | PID 1, arranque de la shell, control de la terminal y de trabajos, recogida de procesos huérfanos |
+| `kyanite-init` | PID 1, arranque de la shell, terminal, control de trabajos y procesos huérfanos |
+| [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth) | Usuarios y cuentas: `login`, `su`, `sudo`, `visudo` y `passwd`. Los usuarios nuevos reciben la configuración de la shell desde `/etc/skel` |
 | Brush | Shell interactiva |
-| uutils coreutils | Utilidades de línea de comandos habituales |
-| `kpkg` | Índices de paquetes, resolución de dependencias, instalación de paquetes y actualizaciones de la base |
-| Runtime glibc | Soporte en tiempo de ejecución para los paquetes de Debian |
-| `kvi` | Editor ligero al estilo vi de [uutils-extra](https://github.com/StringManolo/uutils-extra). `vi`, `vim`, `ex` y `view` apuntan a él mediante `kvi-wrapper`; instalar el paquete `vim` de Debian los sustituye |
+| uutils coreutils | Comandos habituales |
+| [uutils-extra](https://github.com/StringManolo/uutils-extra) | Utilidades que no están en coreutils, como `find`, `grep`, `sed`, `ps`, `tar` y `file`, en un solo binario |
+| `kpkg` | Índices de paquetes, dependencias, instalación y actualizaciones de la base |
+| glibc | Soporte para los paquetes de Debian |
+| `kvi` | Editor ligero al estilo de vi, de [uutils-extra](https://github.com/StringManolo/uutils-extra). `vi`, `vim`, `ex` y `view` lo abren mediante `kvi-wrapper`; si instalas el `vim` de Debian, pasan a abrir Vim |
 
 ## musl y glibc
 
-Kyanite usa musl para sus herramientas de Rust enlazadas estáticamente. Esto mantiene las utilidades básicas independientes del runtime glibc.
+Las herramientas en Rust usan musl enlazado estáticamente, así que no dependen de glibc.
 
-El rootfs también incluye glibc para que los paquetes de los repositorios de Debian puedan ejecutarse. Así se combina una base compacta con el acceso al ecosistema de paquetes de Debian.
+El rootfs incluye también glibc para ejecutar los paquetes de Debian. Así se combina una base compacta con el catálogo de Debian.
 
 ## Instalación de paquetes
 
-`kpkg` descarga paquetes de Debian, verifica los metadatos del repositorio y los hashes de los paquetes, resuelve las dependencias y extrae los paquetes en la raíz de destino.
+`kpkg` descarga los paquetes de Debian, verifica los metadatos del repositorio y las sumas de los paquetes, resuelve las dependencias y los extrae en el sistema.
 
-La configuración de los paquetes se gestiona mediante hooks declarativos de Kyanite. Consulta [Hooks de paquetes](package-hooks.md).
+La configuración de cada paquete se hace con hooks declarativos. Consulta [hooks de paquetes](package-hooks.md).
 
 ## Actualizaciones de la base
 
-Las actualizaciones de la base de Kyanite son independientes de las actualizaciones normales de paquetes de Debian. Las versiones elegibles de GitHub contienen los archivos y el manifiesto necesarios para actualizar la base conservando los archivos modificados localmente.
+La base de Kyanite se actualiza aparte de los paquetes de Debian. Las releases de GitHub contienen los archivos y el manifiesto necesarios para actualizarla sin perder los archivos que hayas modificado.
 
-Consulta [Versiones](releases.md) y [actualizaciones de la base con kpkg](kpkg.md#updating-the-kyanite-base).
+Consulta [versiones](releases.md) y [actualización de la base con kpkg](kpkg.md#actualizar-la-base-de-kyanite).
 
 ## Modelo de ejecución
 
-Kyanite se distribuye como un sistema de archivos raíz, que usa el kernel del anfitrión a través de su entorno de ejecución, y como imágenes x86_64 arrancables, que traen su propio kernel. Para consideraciones sobre plataformas y aislamiento, consulta [Limitaciones conocidas](limitations.md) y [SECURITY.md](../../SECURITY.md) (en inglés).
+Kyanite se distribuye como rootfs, que usa el kernel del anfitrión, y como imágenes x86_64 con kernel propio. Sobre plataformas y aislamiento, consulta las [limitaciones conocidas](limitations.md) y [SECURITY.es.md](../../SECURITY.es.md).

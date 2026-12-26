@@ -1,73 +1,126 @@
 # Hooks de paquetes
 
-Kyanite usa hooks declarativos para configurar los paquetes, en lugar de ejecutar los scripts de mantenedor de los paquetes de Debian.
+Para configurar los paquetes, Kyanite usa hooks declarativos en lugar de ejecutar los scripts de Debian.
 
-Los hooks describen un conjunto limitado de operaciones que `kpkg` puede realizar dentro del sistema de archivos raíz de destino. También pueden añadir o ignorar dependencias de paquetes.
+Un hook describe un conjunto limitado de operaciones que `kpkg` puede hacer dentro del sistema. También puede añadir o ignorar dependencias.
 
-## Ubicación de los hooks
+## Dónde están
 
-Los hooks incluidos en el sistema se guardan en:
+Los hooks del sistema:
 
 ```text
 /usr/share/kpkg/hooks/<paquete>.hook
 ```
 
-Las modificaciones locales de los hooks se guardan en:
+Los hooks locales, que tienen prioridad:
 
 ```text
 /etc/kpkg/hooks.d/
 ```
 
-## Acciones admitidas
+Las dependencias que se ignoran en todos los paquetes:
 
-Actualmente el motor de hooks ofrece un conjunto cerrado de acciones:
+```text
+/etc/kpkg/ignore-depends
+```
 
-- `mkdir`
-- `symlink`
-- `link-default`
-- `copy-default`
-- `remove`
-- `chmod`
-- `builtin`
+Un hook local sustituye por completo al del sistema para ese paquete. Los paquetes no pueden escribir en ninguna de las dos carpetas.
 
-Los hooks también pueden añadir o ignorar dependencias.
+## Formato
 
-Estas acciones son declarativas; un hook no es un script de shell arbitrario.
+Primero van las líneas de dependencias y después una sección por etapa, con una acción por línea. Las líneas que empiezan por `#` son comentarios.
 
-## Ejemplo: certificados CA
+```text
+depends ncurses-term
+ignore-depends debconf
 
-El paquete `ca-certificates` usa funcionalidad nativa de Kyanite para reconstruir:
+[post-install]
+symlink vim.basic usr/bin/vim
+
+[post-remove]
+symlink kvi-wrapper usr/bin/vim
+```
+
+Las etapas son `pre-install`, `post-install`, `pre-remove` y `post-remove`.
+
+## Acciones disponibles
+
+El conjunto de acciones es cerrado:
+
+| Acción | Argumentos |
+| --- | --- |
+| `mkdir` | `RUTA [MODO]` |
+| `symlink` | `DESTINO RUTA` (crea o reemplaza) |
+| `link-default` | `DESTINO RUTA` (solo si `RUTA` no existe) |
+| `copy-default` | `ORIGEN RUTA` (solo si `RUTA` no existe) |
+| `remove` | `RUTA` (nunca una carpeta) |
+| `chmod` | `MODO RUTA` (sin bits setuid, setgid ni sticky) |
+| `builtin` | `update-ca-certificates` |
+
+Las rutas son relativas a la raíz del sistema. Un hook no es un script de shell: no puede ejecutar nada más.
+
+### Variables
+
+Los argumentos pueden usar variables, que `kpkg` sustituye según `--arch`:
+
+| Variable | Valor |
+| --- | --- |
+| `${triplet}` | Triplete de Debian: `aarch64-linux-gnu` (arm64), `x86_64-linux-gnu` (amd64), `arm-linux-gnueabihf` (armhf) |
+
+Una variable desconocida, o una arquitectura sin triplete, hace que la acción falle. Así, un mismo hook sirve para todas:
+
+```text
+[post-install]
+mkdir lib/${triplet}
+symlink /usr/lib/libc.so.6 lib/${triplet}/libc.so.6
+```
+
+## Ejemplo: certificados
+
+Para el paquete `ca-certificates`, Kyanite genera con código propio este archivo:
 
 ```text
 /etc/ssl/certs/ca-certificates.crt
 ```
 
-El hook de `curl` añade una dependencia de `ca-certificates`, de modo que el paquete de certificados esté disponible cuando se instala curl.
+El hook de `curl` añade `ca-certificates` como dependencia, para que los certificados estén disponibles al instalarlo.
+
+## Compilar con gcc
+
+`gcc` solo *recomienda* `libc6-dev`, así que su hook lo añade como dependencia. El hook de `libc6-dev` enlaza `/lib/<triplete>/libc.so.6` con la glibc de la base en `/usr/lib`, porque el script de enlazado `libc.so` de `libc6-dev` apunta a esa ruta.
+
+## Recuperar los comandos de la base
+
+Algunos paquetes de Debian (`findutils`, `grep`, `sed`, `procps`, `tar`, `util-linux`, `xxd`) sustituyen comandos que Kyanite ofrece mediante `uutils-extra`. Al desinstalarlos, sus hooks `post-remove` restauran los enlaces.
+
+## Editores
+
+El hook de `vim` hace que `vi`, `vim`, `ex` y `view` abran el Vim de Debian tras instalarlo, y que vuelvan a abrir `kvi` al desinstalarlo.
 
 ## Volver a ejecutar los hooks
 
-Ejecuta los hooks de configuración de los paquetes instalados con:
+Para todos los paquetes instalados:
 
 ```sh
 kpkg configure
 ```
 
-Para configurar paquetes concretos:
+Para algunos:
 
 ```sh
 kpkg configure curl ca-certificates
 ```
 
-## Desarrollar un hook
+## Escribir un hook
 
-Al añadir un hook, identifica primero la configuración que realizan los scripts de mantenedor de Debian del paquete. Decide qué partes se necesitan en Kyanite y exprésalas con las acciones de hook admitidas o con un `builtin` nativo existente.
+Mira primero qué hacen los scripts de Debian del paquete, decide qué parte necesita Kyanite y exprésala con las acciones disponibles o con un `builtin` existente.
 
-Un ciclo de pruebas útil incluye:
+Para probarlo:
 
-1. Instalar el paquete en un rootfs limpio.
-2. Comprobar los archivos y la configuración resultantes.
-3. Ejecutar `kpkg configure` de nuevo.
-4. Eliminar el paquete y comprobar cómo se limpia.
-5. Probar las dependencias que introduce el hook.
+1. Instala el paquete en un rootfs limpio.
+2. Comprueba los archivos y la configuración.
+3. Ejecuta `kpkg configure` otra vez.
+4. Desinstálalo y comprueba que queda limpio.
+5. Prueba las dependencias que añada el hook.
 
-Consulta los ejemplos de hooks y la implementación en el código fuente para conocer la gramática exacta. Esta guía enumera las familias de acciones, pero no define la sintaxis del analizador.
+Tienes ejemplos reales en [`rootfs-overlay/usr/share/kpkg/hooks/`](../../rootfs-overlay/usr/share/kpkg/hooks/).

@@ -38,7 +38,7 @@ Una demo muy limitada, con un kernel Linux real funcionando en tu navegador. No 
 
 ### En un PC o máquina virtual
 
-Descarga las [imágenes de disco x86_64](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) para usarlas en VirtualBox, VMware o QEMU, o para arrancar un PC desde un USB. También hay un live CD con instalador. Consulta la [guía de instalación](docs/es/installation.md#windows).
+Descarga las [imágenes de disco x86_64](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) para usarlas en VirtualBox, VMware o QEMU, o para arrancar un PC desde un USB. También hay un live CD con instalador. Consulta la [guía de instalación](docs/es/installation.md#pc-o-máquina-virtual).
 
 ### En Linux (sin root)
 
@@ -102,9 +102,9 @@ También están en desarrollo:
 | --- | --- |
 | [Glosario](docs/es/glossary.md) | Los términos técnicos, explicados con palabras sencillas |
 | [Guía de Android](docs/es/android.md) | Cómo usar Kyanite en el móvil |
-| [Instalación](docs/es/installation.md) | Instalación paso a paso en Android, Windows, Linux, Termux y Docker |
+| [Instalación](docs/es/installation.md) | Instalación paso a paso en Android, PC, máquinas virtuales, Linux, Termux y Docker |
 | [Imágenes x86_64](docs/es/x86_64-images.md) | Imágenes de disco para PC y máquinas virtuales (QEMU, VirtualBox, VMware) |
-| [Usuarios y cuentas](docs/users.md) (en inglés) | Primer arranque, `sudo` y opciones de inicio de sesión |
+| [Usuarios y cuentas](docs/es/users.md) | Primer arranque, `sudo` y opciones de inicio de sesión |
 | [Uso](docs/es/usage.md) | El entorno de la shell y cómo personalizarlo |
 | [Gestor de paquetes (`kpkg`)](docs/es/kpkg.md) | Comandos, opciones y gestión de paquetes |
 | [Hooks de paquetes](docs/es/package-hooks.md) | Cómo configura Kyanite los paquetes |

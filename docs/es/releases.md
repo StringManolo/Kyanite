@@ -1,69 +1,73 @@
 # Versiones
 
-Kyanite publica archivos del sistema de archivos raíz para cada arquitectura admitida a través de GitHub Releases.
+Kyanite publica en GitHub Releases un rootfs para cada arquitectura.
 
-## Etiquetas de versión
+## Etiquetas
 
-Las etiquetas de versión usan el formato `vX.Y.Z`. Por ejemplo:
+Las releases usan el formato `vX.Y.Z`:
 
 ```sh
 git tag -a v0.1.0 -m "Kyanite 0.1.0"
 git push origin v0.1.0
 ```
 
-Al enviar una etiqueta con este formato se activa el workflow de publicación. Otros formatos de etiqueta no los usa el mecanismo automático de actualización de la base.
+Al subir una etiqueta así se lanza el flujo de publicación. Las actualizaciones automáticas ignoran cualquier otro formato.
 
-## Archivos de cada versión
+## Archivos de cada release
 
-Cada versión contiene los siguientes archivos para cada arquitectura:
+Para cada arquitectura:
 
-- `kyanite-rootfs-<arq>.tar.xz`
-- `kyanite-rootfs-<arq>.tar.xz.sha256`
-- `kyanite-rootfs-<arq>.tar.xz.sha256.sig`
+- `kyanite-rootfs-<arch>.tar.xz`
+- `kyanite-rootfs-<arch>.tar.xz.sha256`
+- `kyanite-rootfs-<arch>.tar.xz.sha256.sig`
 
-El archivo `.sig` contiene una firma Ed25519 del archivo `.sha256`.
+El `.sig` es una firma Ed25519 del archivo `.sha256`.
 
 ## Clave de firma
 
-La clave pública de las versiones se guarda en:
+La clave pública está en:
 
 ```text
 rootfs-overlay/etc/kpkg/kyanite-release.pub
 ```
 
-La clave privada correspondiente se guarda como secreto del repositorio de GitHub:
+La privada se guarda como secreto del repositorio de GitHub:
 
 ```text
 KYANITE_SIGNING_KEY
 ```
 
-No subas ni publiques nunca la clave privada de firma.
+Nunca la subas ni la publiques.
 
-Para la verificación por parte del usuario, consulta [Verificar versiones](../../SECURITY.md#verifying-releases) (en inglés).
+Para verificar una descarga, consulta [verificación de releases](../../SECURITY.md#verifying-releases).
 
 ## Changelog
 
-Cuando una versión requiere una operación que no se puede representar como una actualización normal de archivos (por ejemplo, reemplazar un paquete preinstalado), añade una sección para la nueva versión en:
+Si una versión necesita algo más que actualizar archivos (por ejemplo, reemplazar un paquete preinstalado), añade una sección para ella en:
 
 ```text
-rootfs-overlay/usr/share/kyanite/CHANGELOG
+rootfs-overlay/usr/kyanite/CHANGELOG
 ```
 
-El changelog describe las operaciones que el actualizador puede realizar en estas transiciones.
+Allí se describen las operaciones que el actualizador puede hacer en esas transiciones.
 
 ## Compilaciones de desarrollo
 
-Las compilaciones de commits que no corresponden a una etiqueta de versión se etiquetan con `git describe`, por ejemplo:
+Las compilaciones de commits sin etiqueta se nombran con `git describe`:
 
 ```text
 v0.1.0-3-g1a2b3c4
 ```
 
-Las compilaciones de desarrollo no son elegibles para actualizaciones automáticas de la base. El actualizador solo considera las etiquetas de versión `vX.Y.Z`.
+No sirven para actualizaciones automáticas, que solo consideran las etiquetas `vX.Y.Z`.
+
+## Imágenes x86_64
+
+Las compila el flujo manual `build-image.yml` a partir del último rootfs x86_64 publicado. Están en la [release `qemuTest`](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest); el script `dev/realease-virt-and-hw-images-on-tag.sh` lanza esa compilación.
 
 ## Aplicación de Android
 
-La aplicación de Android tiene un repositorio y un proceso de publicación independientes:
+Tiene su propio repositorio y sus propias releases:
 
-- [Versiones de KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid/releases)
-- [Descargar el último APK](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)
+- [Releases de KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid/releases)
+- [Descargar la última APK](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)

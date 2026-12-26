@@ -38,7 +38,7 @@ Kyanite — это лёгкая Linux-система, написанная на 
 
 ### На ПК или в виртуальной машине
 
-Скачайте [образы дисков x86_64](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) для VirtualBox, VMware или QEMU либо для загрузки настоящего ПК с USB-накопителя. Есть и live CD с установщиком. Подробности — в [руководстве по установке](docs/ru/installation.md#windows).
+Скачайте [образы дисков x86_64](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) для VirtualBox, VMware или QEMU либо для загрузки настоящего ПК с USB-накопителя. Есть и live CD с установщиком. Подробности — в [руководстве по установке](docs/ru/installation.md#пк-или-виртуальная-машина).
 
 ### В Linux (без root)
 
@@ -102,9 +102,9 @@ apk update && apk add curl
 | --- | --- |
 | [Глоссарий](docs/ru/glossary.md) | Технические термины простыми словами |
 | [Руководство для Android](docs/ru/android.md) | Как пользоваться Kyanite на телефоне |
-| [Установка](docs/ru/installation.md) | Пошаговая установка на Android, Windows, Linux, в Termux и Docker |
+| [Установка](docs/ru/installation.md) | Пошаговая установка на Android, ПК, виртуальных машинах, Linux, в Termux и Docker |
 | [Образы x86_64](docs/ru/x86_64-images.md) | Образы дисков для ПК и виртуальных машин (QEMU, VirtualBox, VMware) |
-| [Пользователи и учётные записи](docs/users.md) (на английском) | Первый запуск, `sudo` и параметры входа |
+| [Пользователи и учётные записи](docs/ru/users.md) | Первый запуск, `sudo` и параметры входа |
 | [Использование](docs/ru/usage.md) | Окружение оболочки и его настройка |
 | [Менеджер пакетов (`kpkg`)](docs/ru/kpkg.md) | Команды, параметры и работа с пакетами |
 | [Хуки пакетов](docs/ru/package-hooks.md) | Как Kyanite настраивает пакеты |

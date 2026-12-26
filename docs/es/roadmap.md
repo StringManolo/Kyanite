@@ -1,47 +1,47 @@
-# Hoja de ruta e investigaciones
+# Hoja de ruta
 
-Esta página resume áreas de posible trabajo futuro. No es un plan de publicación cerrado: las prioridades pueden cambiar a medida que el desarrollo y las pruebas revelen qué es más útil.
+Ideas en las que se puede trabajar en el futuro. No es un calendario: las prioridades pueden cambiar.
 
-## Experiencia de usuario
+## Experiencia de uso
 
-- Seguir mejorando la configuración predeterminada de Brush y la experiencia de inicio de sesión.
-- Mejorar el registro (logging) de init para facilitar el diagnóstico de problemas de arranque y de ejecución.
-- Revisar el MOTD predeterminado y la configuración de la shell.
-- Valorar añadir utilidades de uso común que actualmente no están en la base.
-- Estudiar una papelera de reciclaje y opciones de copia de seguridad en la nube.
+- Seguir mejorando la configuración de Brush y el inicio de sesión.
+- Mejorar los registros de init para diagnosticar problemas.
+- Revisar el MOTD y la configuración de la shell.
+- Valorar la inclusión de utilidades habituales que aún faltan.
+- Explorar una papelera de reciclaje y copias en la nube.
 
 ## Compatibilidad de paquetes
 
-- Ampliar las pruebas con software de uso común e identificar los paquetes que necesitan hooks adicionales.
-- Seguir probando herramientas de desarrollo y aplicaciones de línea de comandos.
-- Investigar problemas de compatibilidad cuando las aplicaciones detectan o presuponen un entorno Linux diferente.
-- Revisar cómo interactúan otras shells con el flujo de init y de inicio de sesión de Kyanite.
+- Probar más programas de uso común y detectar cuáles necesitan hooks.
+- Seguir probando herramientas de desarrollo y de línea de comandos.
+- Investigar problemas con aplicaciones que dan por hecho otro entorno Linux.
+- Revisar cómo encajan otras shells con el inicio de sesión de Kyanite.
 
-## Soporte de plataformas y estabilidad
+## Plataformas y estabilidad
 
-- Seguir investigando el arranque de QEMU y el manejo de la terminal.
-- Probar el rootfs en más entornos, incluidos `proot-distro` y udocker.
-- Mejorar la experiencia de instalación con `proot-distro`.
-- Seguir probando el entorno x86_64 y otras configuraciones de anfitrión.
-- Explorar trabajo relacionado con el kernel y enfoques alternativos de arranque o despliegue.
+- Seguir investigando el arranque y la terminal en QEMU.
+- Probar el rootfs en otros entornos, como udocker.
+- Publicar imágenes que funcionen directamente con `proot-distro`.
+- Seguir probando las imágenes x86_64 y otros anfitriones.
+- Explorar el trabajo con el kernel y otras formas de arrancar o desplegar.
 
 ## Seguridad y mantenimiento
 
-- Revisar los archivos incluidos en el sistema de archivos raíz.
-- Seguir revisando el comportamiento de seguridad del gestor de paquetes y la selección de versiones de los repositorios.
-- Revisar el equilibrio entre binarios musl estáticos y componentes enlazados dinámicamente.
+- Revisar los archivos que incluye el rootfs.
+- Seguir revisando la seguridad del gestor de paquetes y la elección de versiones.
+- Revisar el equilibrio entre binarios estáticos con musl y componentes dinámicos.
 
 ## Tamaño y dependencias
 
-- Revisar el tamaño y el uso de recursos de componentes incluidos como Brush y uutils coreutils.
-- Estudiar si merecerían la pena alternativas más pequeñas u optimizaciones específicas.
+- Revisar lo que ocupan y consumen Brush y uutils coreutils.
+- Estudiar alternativas más pequeñas u optimizaciones concretas.
 
 ## Otras ideas
 
-Algunas ideas son exploratorias y puede que no lleguen a formar parte de Kyanite:
+Son exploratorias y puede que no lleguen a Kyanite:
 
-- Soporte de X11
-- Flujos de trabajo adicionales con el kernel y con dispositivos
-- Una distribución independiente centrada en la seguridad, construida con herramientas relacionadas con Kyanite
+- Incluir [Kyanite Desktop](https://github.com/StringManolo/KyaniteDesktop) en el propio Kyanite (KyaniteAndroid ya lo trae)
+- Nuevas posibilidades con kernels y dispositivos
+- Una distribución aparte centrada en la seguridad, hecha con las herramientas de Kyanite
 
-El README del proyecto describe las capacidades actuales orientadas al usuario. Esta página recoge áreas en consideración, no promesas ni compromisos de publicación.
+El README describe lo que Kyanite ofrece hoy. Esta página recoge posibilidades, no promesas.

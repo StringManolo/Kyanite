@@ -1,89 +1,106 @@
 # Instalación
 
-Kyanite funciona en Android, Windows, Linux, Termux y Docker. Elige el sistema que tienes:
+Kyanite funciona en Android, PC, máquinas virtuales, Linux, Termux y Docker. Elige tu caso:
 
-| Tienes... | Ir a |
+| Tienes... | Ve a |
 | --- | --- |
 | Un móvil Android (lo más fácil) | [Android](#android) |
-| Un PC con Windows | [Windows](#windows) |
-| Un PC con Linux | [Linux](#linux) |
+| Un PC o una máquina virtual | [PC o máquina virtual](#pc-o-máquina-virtual) |
+| Un sistema Linux, sin root | [Linux](#linux) |
 | Termux en Android | [Termux](#termux) |
 | Docker | [Docker](#docker) |
 
 ## ¿Qué archivos hay?
 
-Kyanite se publica en la [página de Releases de Kyanite](https://github.com/StringManolo/Kyanite/releases). La app de Android se publica aparte, en las [releases de KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid/releases/latest).
+Kyanite se publica en la [página de Releases](https://github.com/StringManolo/Kyanite/releases). La aplicación de Android va aparte, en las [releases de KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid/releases/latest).
 
 | Qué | Archivos | Para qué sirve |
 | --- | --- | --- |
-| Archivo del sistema de archivos raíz | `kyanite-rootfs-aarch64.tar.xz` (ARM64), `kyanite-rootfs-x86_64.tar.xz` (AMD64), `kyanite-rootfs-armv7.tar.xz` (ARM de 32 bits) | Linux, Termux y Docker. Kyanite funciona dentro de una carpeta, sin máquina virtual. |
-| Imágenes de disco x86_64 | `.img`, `.vdi`, `.vmdk`, `.iso` | Máquinas virtuales y memorias USB. Consulta [Imágenes x86_64](x86_64-images.md). |
-| App de Android | `.apk` de 64 y de 32 bits | Android |
+| Rootfs | `kyanite-rootfs-aarch64.tar.xz` (ARM64), `kyanite-rootfs-x86_64.tar.xz` (AMD64), `kyanite-rootfs-armv7.tar.xz` (ARM de 32 bits) | Linux, Termux y Docker. Kyanite se ejecuta dentro de una carpeta, sin máquina virtual. |
+| Imágenes de disco x86_64 | `.img`, `.vdi`, `.vmdk`, `.iso` | Máquinas virtuales y memorias USB. Consulta [imágenes x86_64](x86_64-images.md). |
+| Aplicación de Android | `.apk` de 64 y 32 bits | Android |
 
 ## Android
 
-La forma más sencilla de empezar en un dispositivo Android es instalar la aplicación Kyanite. Descarga la versión para tu móvil:
+La forma más sencilla de empezar en Android es instalar la aplicación. Descarga la versión para tu móvil:
 
-- [Kyanite para Android, 64 bits](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk): la mayoría de móviles.
+- [Kyanite para Android, 64 bits](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk): la mayoría de los móviles.
 - [Kyanite para Android, 32 bits](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/kyanite_v7.apk): móviles antiguos.
 
-¿No sabes cuál? Prueba primero la de 64 bits. Si Android se niega a instalarla, usa la de 32 bits. Algunos móviles tienen un procesador de 64 bits pero un sistema Android de 32 bits, y necesitan la versión de 32 bits. La [web de Kyanite](https://stringmanolo.github.io/KyaniteAndroid/) también te sugiere una. La versión de 32 bits no incluye el modo de máquina virtual.
+¿No sabes cuál? Prueba primero la de 64 bits y, si Android no la instala, usa la de 32. Algunos móviles tienen procesador de 64 bits pero un Android de 32, y necesitan la segunda. La [web de Kyanite](https://stringmanolo.github.io/KyaniteAndroid/en/) también te recomienda una. La versión de 32 bits no incluye el modo de máquina virtual.
 
-- [Código fuente y documentación de KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid)
+Tienes más información en la [guía de Android](android.md) y en el [repositorio de KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid).
 
-La aplicación de Android ofrece su propia experiencia de configuración e inicio. Consulta también la [guía de Android](android.md).
+## PC o máquina virtual
 
-## Windows
-
-En Windows, Kyanite funciona como máquina virtual, o desde una memoria USB en un PC real. Descarga las imágenes de disco x86_64 desde la release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest). Para saber qué es cada archivo, consulta [Imágenes x86_64](x86_64-images.md).
+Puedes usar Kyanite en una máquina virtual o arrancar un PC con él desde un USB, tengas el sistema que tengas. Los archivos están en la release de [imágenes x86_64](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest), y en [esta guía](x86_64-images.md) se explica qué es cada uno.
 
 ### VirtualBox
 
 1. Descarga `kyanite-x86_64.vdi` e instala [VirtualBox](https://www.virtualbox.org/).
-2. Pulsa **Nueva**. Ponle el nombre `Kyanite`, elige el tipo **Linux** y la versión **Other Linux (64-bit)**. Si el asistente ofrece una instalación desatendida, sáltala.
-3. Dale al menos 1024 MB de memoria.
-4. En el paso del disco duro elige **Usar un archivo de disco duro virtual existente**, pulsa el icono de la carpeta, **Añadir** y selecciona `kyanite-x86_64.vdi`.
+2. Pulsa **Nueva**. Ponle de nombre `Kyanite` y elige el tipo **Linux** y la versión **Other Linux (64-bit)**. Si el asistente ofrece una instalación desatendida, sáltatela.
+3. Asígnale al menos 1024 MB de memoria.
+4. En el paso del disco duro, elige **Usar un archivo de disco duro virtual existente**, pulsa el icono de la carpeta, pulsa **Añadir** y selecciona `kyanite-x86_64.vdi`.
 5. Termina el asistente, selecciona la máquina y pulsa **Iniciar**.
 
 ### VMware
 
 1. Descarga `kyanite-x86_64.vmdk` e instala VMware Workstation o VMware Player.
-2. Elige **Archivo → Nueva máquina virtual** y selecciona **Personalizada (avanzada)**.
-3. Elige **Instalaré el sistema operativo más tarde**. Como sistema operativo invitado selecciona **Linux** y **Other Linux 64-bit** (el nombre exacto cambia entre versiones de VMware).
-4. Dale al menos 1 GB de memoria.
-5. Cuando pida el disco, elige **Usar un disco virtual existente**, selecciona `kyanite-x86_64.vmdk` y mantén el formato existente si te lo pregunta.
-6. Termina y pulsa **Encender esta máquina virtual**.
+2. Ve a **File → New Virtual Machine** y elige **Custom (advanced)**.
+3. Marca **I will install the operating system later**. Como sistema invitado, elige **Linux** y **Other Linux 64-bit** (el nombre exacto cambia según la versión de VMware).
+4. Asígnale al menos 1 GB de memoria.
+5. Cuando pida el disco, elige **Use an existing virtual disk**, selecciona `kyanite-x86_64.vmdk` y, si lo pregunta, conserva el formato.
+6. Termina y pulsa **Power on this virtual machine**.
 
 ### QEMU
 
-1. Instala QEMU para Windows desde la [página oficial de descargas](https://www.qemu.org/download/#windows).
-2. Descarga `kyanite-x86_64.img` (o `kyanite-x86_64.img.zip` y extráelo).
-3. Abre PowerShell en la carpeta de la imagen y ejecuta:
+Descarga `kyanite-x86_64.img.zip` y descomprímelo.
 
-```powershell
-& "C:\Program Files\qemu\qemu-system-x86_64.exe" -m 1G -drive file=kyanite-x86_64.img,format=raw
+En Linux, ejecuta:
+
+```sh
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw
 ```
 
-Sin aceleración va lento. Opcionalmente, activa la característica de Windows *Plataforma del hipervisor de Windows* y añade `-accel whpx` al comando.
+Si tu procesador y tu kernel lo permiten, añade `-enable-kvm`: irá mucho más rápido.
 
-### Rufus (un PC real desde una memoria USB)
+En Windows, instala QEMU desde la [página oficial de descargas](https://www.qemu.org/download/#windows), abre PowerShell en la carpeta de la imagen y ejecuta:
 
-1. Descarga `kyanite-x86_64-hw-live.iso` (un sistema live con instalador) o `kyanite-x86_64-hw.img.zip` (extráelo antes), y descarga [Rufus](https://rufus.ie/).
-2. Conecta una memoria USB. **Se borrará todo lo que contenga.**
-3. Abre Rufus. En **Dispositivo** elige tu memoria USB, pulsa **SELECCIONAR** y elige el archivo (para un `.img`, elige «Todos los archivos» en el cuadro de diálogo).
-4. Pulsa **EMPEZAR**. Cuando Rufus pregunte, elige el **modo Imagen DD** y confirma.
-5. Reinicia el PC, abre su menú de arranque e inicia desde la memoria USB.
+```powershell
+& "C:\Program Files\qemu\qemu-system-x86_64.exe" -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw
+```
 
-Antes de arrancar un PC real, lee [Imágenes x86_64](x86_64-images.md): Secure Boot debe estar desactivado y el instalador todavía no se ha probado en hardware real.
+Sin aceleración va lento. Si quieres, activa la característica de Windows *Plataforma del hipervisor de Windows* y añade `-accel whpx` al comando.
+
+### USB desde Windows (Rufus)
+
+1. Descarga `kyanite-x86_64-hw-live.iso` (sistema live con instalador) o `kyanite-x86_64-hw.img.zip` (descomprímelo antes), y descarga también [Rufus](https://rufus.ie/).
+2. Conecta una memoria USB. **Se borrará todo su contenido.**
+3. Abre Rufus. En **Dispositivo** elige tu USB, pulsa **SELECCIONAR** y escoge el archivo (para un `.img`, elige «Todos los archivos» en la ventana).
+4. Pulsa **EMPEZAR**. Cuando Rufus pregunte, elige el **modo de imagen DD** y confirma.
+5. Reinicia el PC, abre el menú de arranque y arranca desde el USB.
+
+Antes de arrancar un PC real, lee [imágenes x86_64](x86_64-images.md): hay que desactivar Secure Boot.
+
+### USB desde Linux
+
+Descarga `kyanite-x86_64-hw-live.iso` (o `kyanite-x86_64-hw.img.zip` y descomprímelo). Graba el archivo en un USB con balenaEtcher o con `dd`:
+
+```sh
+lsblk                                     # localiza tu USB, por ejemplo /dev/sdX
+sudo dd if=kyanite-x86_64-hw-live.iso of=/dev/sdX bs=4M status=progress conv=fsync
+```
+
+Sustituye `/dev/sdX` por tu USB. **Se borrará todo su contenido, y si te equivocas de dispositivo puedes perder tus datos.** Antes de arrancar, lee [imágenes x86_64](x86_64-images.md).
 
 ## Linux
 
 ### PRoot (sin root)
 
-PRoot ejecuta Kyanite como usuario normal, dentro de una carpeta. Funciona en la mayoría de sistemas Linux (el anfitrión debe permitir `ptrace`).
+PRoot ejecuta Kyanite dentro de una carpeta, como un usuario normal. Funciona en la mayoría de los sistemas Linux (el anfitrión debe permitir `ptrace`).
 
-1. Instala `proot` con el gestor de paquetes, por ejemplo `sudo apt install proot` en Debian o Ubuntu.
-2. Abre la [página de Releases de Kyanite](https://github.com/StringManolo/Kyanite/releases) y descarga el archivo correspondiente a tu arquitectura:
+1. Instala `proot` con tu gestor de paquetes. En Debian o Ubuntu: `sudo apt install proot`.
+2. En la [página de Releases](https://github.com/StringManolo/Kyanite/releases), descarga el archivo de tu arquitectura:
 
 | Arquitectura | Archivo |
 | --- | --- |
@@ -91,24 +108,24 @@ PRoot ejecuta Kyanite como usuario normal, dentro de una carpeta. Funciona en la
 | AMD64 | `kyanite-rootfs-x86_64.tar.xz` |
 | ARM de 32 bits | `kyanite-rootfs-armv7.tar.xz` |
 
-Descarga también los archivos `.sha256` y `.sha256.sig` correspondientes.
+Descarga también sus archivos `.sha256` y `.sha256.sig`.
 
-3. Comprueba la suma SHA256 desde el directorio que contiene los archivos descargados:
+3. En la carpeta de las descargas, comprueba la suma SHA256:
 
 ```sh
 sha256sum -c kyanite-rootfs-aarch64.tar.xz.sha256
 ```
 
-Usa el nombre del archivo de suma que corresponda al archivo que descargaste. Para verificar también la firma Ed25519, sigue [Verificar versiones](../../SECURITY.md#verifying-releases) (en inglés).
+Usa el nombre que corresponda a tu archivo. Para verificar además la firma Ed25519, sigue las instrucciones de [verificación de releases](../../SECURITY.md#verifying-releases).
 
-4. Crea un directorio y extrae el archivo en él (sustituye el nombre del archivo por el que corresponda a tu arquitectura):
+4. Crea una carpeta y extrae el archivo:
 
 ```sh
 mkdir kyanite
 tar -xpf kyanite-rootfs-aarch64.tar.xz -C kyanite
 ```
 
-5. Inicia Kyanite. Un comando de inicio básico tiene este aspecto:
+5. Arranca Kyanite. Un comando básico es este:
 
 ```sh
 proot --kill-on-exit --link2symlink -0 -r kyanite \
@@ -121,36 +138,17 @@ proot --kill-on-exit --link2symlink -0 -r kyanite \
     /bin/sh -l
 ```
 
-Según el entorno del anfitrión, un lanzador puede necesitar enlaces adicionales (`-b`).
+Según el sistema anfitrión, puede que necesites montar más rutas.
 
-### QEMU
-
-QEMU ejecuta la imagen de disco x86_64 como máquina virtual.
-
-```sh
-qemu-system-x86_64 -m 1G -drive file=kyanite-x86_64.img,format=raw
-```
-
-Añade `-enable-kvm` si tu CPU y tu kernel lo permiten: es mucho más rápido. La imagen está en la release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest).
-
-### Memoria USB (un PC real)
-
-Descarga `kyanite-x86_64-hw-live.iso` (o `kyanite-x86_64-hw.img.zip` y extráelo) desde la release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) y grábalo en una memoria USB con balenaEtcher o con `dd`:
-
-```sh
-lsblk                                     # busca tu memoria USB, por ejemplo /dev/sdX
-sudo dd if=kyanite-x86_64-hw-live.iso of=/dev/sdX bs=4M status=progress conv=fsync
-```
-
-Sustituye `/dev/sdX` por tu memoria USB. **Se borra todo lo que contenga, y si te equivocas de dispositivo puedes destruir tus datos.** Después lee [Imágenes x86_64](x86_64-images.md) antes de arrancar.
+Si prefieres arrancar Kyanite como sistema completo, ve a [PC o máquina virtual](#pc-o-máquina-virtual).
 
 ## Termux
 
-Necesitas [Termux](https://termux.dev/), instalado desde F-Droid o desde las releases de GitHub de Termux.
+Necesitas [Termux](https://termux.dev/), instalado desde F-Droid o desde las releases de Termux en GitHub.
 
 ### proot-distro (recomendado)
 
-Requiere PRoot-Distro 5 o posterior. Lo más rápido es el script de instalación: descarga el archivo adecuado para tu móvil, comprueba su suma SHA256, instala Kyanite y crea el comando `kyanite`.
+Requiere PRoot-Distro 5 o posterior. Lo más rápido es el script de instalación: descarga el archivo adecuado para tu móvil, comprueba su SHA256, instala Kyanite y crea el comando `kyanite`.
 
 ```sh
 pkg update && pkg upgrade
@@ -158,7 +156,7 @@ curl -fsSL https://raw.githubusercontent.com/StringManolo/Kyanite/main/install-t
 sh install-termux.sh
 ```
 
-Después escribe `kyanite` para abrir una shell, o `kyanite COMANDO` para ejecutar un solo comando.
+Después, escribe `kyanite` para abrir una shell o `kyanite COMANDO` para ejecutar un solo comando.
 
 Lo mismo, paso a paso:
 
@@ -169,7 +167,7 @@ curl -LO https://github.com/StringManolo/Kyanite/releases/latest/download/kyanit
 curl -LO https://github.com/StringManolo/Kyanite/releases/latest/download/kyanite-rootfs-$ARCH.tar.xz.sha256
 sha256sum -c kyanite-rootfs-$ARCH.tar.xz.sha256
 proot-distro install ./kyanite-rootfs-$ARCH.tar.xz --name kyanite
-proot-distro login kyanite
+proot-distro login kyanite --isolated --fix-low-ports
 ```
 
 Para crear el comando `kyanite` a mano:
@@ -178,55 +176,55 @@ Para crear el comando `kyanite` a mano:
 cat > "$PREFIX/bin/kyanite" <<LAUNCHER
 #!$PREFIX/bin/sh
 if [ "\$#" -eq 0 ]; then
-  exec proot-distro login kyanite
+  exec proot-distro login kyanite --isolated --fix-low-ports
 else
-  exec proot-distro login kyanite -- "\$@"
+  exec proot-distro login kyanite --isolated --fix-low-ports -- "\$@"
 fi
 LAUNCHER
 chmod 755 "$PREFIX/bin/kyanite"
 ```
 
-Para eliminarlo: `proot-distro remove kyanite && rm "$PREFIX/bin/kyanite"`.
+Para desinstalarlo: `proot-distro remove kyanite && rm "$PREFIX/bin/kyanite"`.
 
 ### QEMU
 
-Es experimental y lento: QEMU emula un PC entero para ejecutar la imagen x86_64.
+Es experimental y lento, porque QEMU emula un PC completo para ejecutar la imagen x86_64.
 
 ```sh
 pkg install qemu-system-x86-64-headless unzip curl
 curl -LO https://github.com/StringManolo/Kyanite/releases/download/qemuTest/kyanite-x86_64.img.zip
 unzip kyanite-x86_64.img.zip
-qemu-system-x86_64 -m 1G -drive file=kyanite-x86_64.img,format=raw -vnc 127.0.0.1:0
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw -vnc 127.0.0.1:0
 ```
 
-Abre una app de visor VNC en el móvil y conéctate a `127.0.0.1:5900`.
+Abre un visor VNC en el móvil y conéctate a `127.0.0.1:5900`.
 
-Para tener una ventana gráfica en lugar de VNC, esta es la configuración del propio autor:
+Si prefieres una ventana gráfica en lugar de VNC, así lo tiene montado el autor:
 
 1. Instala Termux y Termux:X11.
-2. Ejecuta en Termux: `termux-x11 :0 -listen tcp -ac`
-3. En [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android), con un rootfs de Alpine, ejecuta:
+2. En Termux, ejecuta: `termux-x11 :0 -listen tcp -ac`
+3. En [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid), con un sistema Alpine, ejecuta:
 
 ```sh
 apk add qemu-ui-gtk
 unset SDL_VIDEODRIVER
 export DISPLAY=127.0.0.1:0
-qemu-system-x86_64 -m 1G -drive file=kyanite-x86_64.img,format=raw -display gtk -vga std
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw -display gtk -vga std
 ```
 
-4. Abre la app Termux:X11.
+4. Abre la aplicación Termux:X11.
 
 ## Docker
 
-Es experimental. Usa el archivo que corresponda a tu CPU (`aarch64` en equipos ARM, como los Mac con Apple Silicon). Descárgalo y comprueba antes su suma, como en los pasos de PRoot de la sección [Linux](#linux).
+Es experimental. Usa el archivo que corresponda a tu procesador (`aarch64` en equipos ARM como los Mac con Apple Silicon). Antes, descárgalo y comprueba su suma como en los pasos de [Linux](#linux).
 
 ```sh
 docker import kyanite-rootfs-x86_64.tar.xz kyanite
 docker run --rm -it kyanite /bin/sh -l
 ```
 
-## Comportamiento al iniciar
+## Qué pasa al arrancar
 
-`/bin/sh` es un enlace simbólico a `/sbin/init`. Cuando el lanzador inicia `/bin/sh`, Kyanite init inicia Brush como shell interactiva de inicio de sesión.
+`/bin/sh` es un enlace simbólico a `/sbin/init`. Cuando el lanzador ejecuta `/bin/sh`, el init de Kyanite abre una sesión: inicias sesión y se abre Brush como shell. En el primer arranque interactivo, si todavía no hay ningún usuario normal, un asistente te propone crearlo. Cuando un programa llama a `sh -c`, ejecuta un script o envía comandos a `sh`, init se los pasa directamente a Brush, así que los scripts se comportan como esperas.
 
-Para más información sobre la shell y el entorno de inicio de sesión, consulta la [guía de uso](usage.md).
+Para saber más sobre la shell, consulta la [guía de uso](usage.md).
