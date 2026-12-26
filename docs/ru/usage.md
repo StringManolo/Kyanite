@@ -77,7 +77,7 @@ touch ~/.hushlogin
 
 По `v`, `vi` и `vim` открывается [`kvi`](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md). Если установить `vim` из Debian (`apt install vim`), будет открываться Vim, а после его удаления вернётся `kvi`.
 
-`kvi` умеет дополнять текст с помощью ИИ. Что и куда отправляется, описано [здесь](../../SECURITY.md#ai-completion-in-kvi) (на английском).
+`kvi` умеет дополнять текст с помощью ИИ. Что и куда отправляется, описано [здесь](../../SECURITY.ru.md#ии-дополнение-в-kvi).
 
 ## Недостающие команды
 

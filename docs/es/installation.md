@@ -116,7 +116,7 @@ Descarga también sus archivos `.sha256` y `.sha256.sig`.
 sha256sum -c kyanite-rootfs-aarch64.tar.xz.sha256
 ```
 
-Usa el nombre que corresponda a tu archivo. Para verificar además la firma Ed25519, sigue las instrucciones de [verificación de releases](../../SECURITY.md#verifying-releases).
+Usa el nombre que corresponda a tu archivo. Para verificar además la firma Ed25519, sigue las instrucciones de [verificación de releases](../../SECURITY.es.md#verificar-las-releases).
 
 4. Crea una carpeta y extrae el archivo:
 

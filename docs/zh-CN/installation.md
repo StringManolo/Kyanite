@@ -1,89 +1,106 @@
-# 安装
+# 安装指南
 
-Kyanite 可以在 Android、Windows、Linux、Termux 和 Docker 上运行。请选择你使用的系统：
+Kyanite 可以在 Android、电脑、虚拟机、Linux、Termux 和 Docker 上运行。请按你的情况选择：
 
-| 你使用的是…… | 前往 |
+| 你有…… | 前往 |
 | --- | --- |
 | Android 手机（最简单） | [Android](#android) |
-| Windows 电脑 | [Windows](#windows) |
-| Linux 电脑 | [Linux](#linux) |
+| 电脑或虚拟机 | [电脑或虚拟机](#电脑或虚拟机) |
+| 没有 root 权限的 Linux 系统 | [Linux](#linux) |
 | Android 上的 Termux | [Termux](#termux) |
 | Docker | [Docker](#docker) |
 
 ## 有哪些文件？
 
-Kyanite 发布在 [Kyanite 的 Releases 页面](https://github.com/StringManolo/Kyanite/releases)。Android 应用单独发布，在 [KyaniteAndroid 的 Releases](https://github.com/StringManolo/KyaniteAndroid/releases/latest)。
+Kyanite 发布在 [Releases 页面](https://github.com/StringManolo/Kyanite/releases)。Android 应用单独发布在 [KyaniteAndroid 的 Releases](https://github.com/StringManolo/KyaniteAndroid/releases/latest)。
 
-| 内容 | 文件 | 用途 |
+| 类型 | 文件 | 用途 |
 | --- | --- | --- |
-| 根文件系统压缩包 | `kyanite-rootfs-aarch64.tar.xz`（ARM64）、`kyanite-rootfs-x86_64.tar.xz`（AMD64）、`kyanite-rootfs-armv7.tar.xz`（32 位 ARM） | Linux、Termux 和 Docker。Kyanite 在一个文件夹中运行，无需虚拟机。 |
-| x86_64 磁盘镜像 | `.img`、`.vdi`、`.vmdk`、`.iso` | 虚拟机和 U 盘。参见 [x86_64 镜像](x86_64-images.md)。 |
+| rootfs 压缩包 | `kyanite-rootfs-aarch64.tar.xz`（ARM64）、`kyanite-rootfs-x86_64.tar.xz`（AMD64）、`kyanite-rootfs-armv7.tar.xz`（32 位 ARM） | Linux、Termux 和 Docker。Kyanite 在一个文件夹内运行，无需虚拟机。 |
+| x86_64 磁盘镜像 | `.img`、`.vdi`、`.vmdk`、`.iso` | 虚拟机和 U 盘。见 [x86_64 镜像](x86_64-images.md)。 |
 | Android 应用 | 64 位和 32 位 `.apk` | Android |
 
 ## Android
 
-在 Android 设备上，最简单的方式是安装 Kyanite 应用。请下载适合你手机的版本：
+在 Android 上最简单的方式是安装应用。请下载适合你手机的版本：
 
-- [Kyanite for Android，64 位](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)：大多数手机。
-- [Kyanite for Android，32 位](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/kyanite_v7.apk)：较旧的手机。
+- [Kyanite Android 版，64 位](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)：适用于大多数手机。
+- [Kyanite Android 版，32 位](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/kyanite_v7.apk)：适用于旧手机。
 
-不确定该选哪个？先试 64 位版本。如果 Android 拒绝安装，就用 32 位版本。有些手机的处理器是 64 位的，但 Android 系统是 32 位的，它们需要 32 位版本。[Kyanite 网站](https://stringmanolo.github.io/KyaniteAndroid/zh-CN/)也会为你推荐。32 位版本不包含虚拟机模式。
+不确定选哪个？先试 64 位版，如果 Android 无法安装，再换 32 位版。有些手机处理器是 64 位，但 Android 系统是 32 位，这时需要 32 位版。[Kyanite 网站](https://stringmanolo.github.io/KyaniteAndroid/en/)也会给出推荐。32 位版不包含虚拟机模式。
 
-- [KyaniteAndroid 源代码和文档](https://github.com/StringManolo/KyaniteAndroid)
+更多内容见 [Android 指南](android.md)和 [KyaniteAndroid 仓库](https://github.com/StringManolo/KyaniteAndroid)。
 
-Android 应用有自己的设置和启动流程。另请参阅 [Android 指南](android.md)。
+## 电脑或虚拟机
 
-## Windows
-
-在 Windows 上，Kyanite 可以作为虚拟机运行，也可以从 U 盘在真实电脑上启动。请从 release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) 下载 x86_64 磁盘镜像。想了解每个文件是什么，请参阅 [x86_64 镜像](x86_64-images.md)。
+无论你现在用什么系统，都可以在虚拟机里运行 Kyanite，或用 U 盘在真机上启动。文件在 [x86_64 镜像](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest)发布页，各文件的用途见[这里](x86_64-images.md)。
 
 ### VirtualBox
 
-1. 下载 `kyanite-x86_64.vdi`，并安装 [VirtualBox](https://www.virtualbox.org/)。
-2. 点击**新建**。名称填 `Kyanite`，类型选**Linux**，版本选 **Other Linux (64-bit)**。如果向导提供无人值守安装，请跳过。
-3. 至少分配 1024 MB 内存。
-4. 在硬盘步骤中选择**使用已有的虚拟硬盘文件**，点击文件夹图标，按**添加**，然后选择 `kyanite-x86_64.vdi`。
-5. 完成向导，选中这台虚拟机，点击**启动**。
+1. 下载 `kyanite-x86_64.vdi` 并安装 [VirtualBox](https://www.virtualbox.org/)。
+2. 点击**新建**，名称填 `Kyanite`，类型选 **Linux**，版本选 **Other Linux (64-bit)**。如果向导提供无人值守安装，请跳过。
+3. 内存至少分配 1024 MB。
+4. 在硬盘步骤选择**使用已有的虚拟硬盘文件**，点击文件夹图标，再点**添加**，选中 `kyanite-x86_64.vdi`。
+5. 完成向导，选中虚拟机，点击**启动**。
 
 ### VMware
 
-1. 下载 `kyanite-x86_64.vmdk`，并安装 VMware Workstation 或 VMware Player。
-2. 选择 **File → New Virtual Machine**，然后选择 **Custom (advanced)**。
-3. 选择 **I will install the operating system later**。客户机操作系统选择 **Linux** 和 **Other Linux 64-bit**（确切名称因 VMware 版本而异）。
-4. 至少分配 1 GB 内存。
-5. 当向导询问磁盘时，选择 **Use an existing virtual disk**，选中 `kyanite-x86_64.vmdk`，如果询问格式，请保持现有格式。
-6. 完成设置，点击 **Power on this virtual machine**。
+1. 下载 `kyanite-x86_64.vmdk`，安装 VMware Workstation 或 VMware Player。
+2. 选择 **File → New Virtual Machine**，再选 **Custom (advanced)**。
+3. 选择 **I will install the operating system later**。客户机操作系统选 **Linux** 和 **Other Linux 64-bit**（名称随 VMware 版本略有不同）。
+4. 内存至少分配 1 GB。
+5. 询问磁盘时选择 **Use an existing virtual disk**，选中 `kyanite-x86_64.vmdk`；如有提示，保留原有格式。
+6. 完成后点击 **Power on this virtual machine**。
 
 ### QEMU
 
-1. 从[官方下载页面](https://www.qemu.org/download/#windows)安装 Windows 版 QEMU。
-2. 下载 `kyanite-x86_64.img`（或者下载 `kyanite-x86_64.img.zip` 并解压）。
-3. 在镜像所在的文件夹中打开 PowerShell，运行：
+下载 `kyanite-x86_64.img.zip` 并解压。
 
-```powershell
-& "C:\Program Files\qemu\qemu-system-x86_64.exe" -m 1G -drive file=kyanite-x86_64.img,format=raw
+在 Linux 上运行：
+
+```sh
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw
 ```
 
-没有加速时运行较慢。你也可以启用 Windows 功能 *Windows Hypervisor Platform*，并在命令中加入 `-accel whpx`。
+如果 CPU 和内核支持，加上 `-enable-kvm`，速度会快很多。
 
-### Rufus（从 U 盘启动真实电脑）
+在 Windows 上，从[官方下载页](https://www.qemu.org/download/#windows)安装 QEMU，在镜像所在文件夹打开 PowerShell，运行：
 
-1. 下载 `kyanite-x86_64-hw-live.iso`（带安装程序的 live 系统）或 `kyanite-x86_64-hw.img.zip`（需先解压），并下载 [Rufus](https://rufus.ie/)。
+```powershell
+& "C:\Program Files\qemu\qemu-system-x86_64.exe" -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw
+```
+
+没有硬件加速时会比较慢。可以启用 Windows 的“Windows 虚拟机监控程序平台”功能，并在命令中加上 `-accel whpx`。
+
+### 在 Windows 上制作 U 盘（Rufus）
+
+1. 下载 `kyanite-x86_64-hw-live.iso`（带安装程序的 Live 系统）或 `kyanite-x86_64-hw.img.zip`（需先解压），再下载 [Rufus](https://rufus.ie/)。
 2. 插入 U 盘。**U 盘上的所有内容都会被清除。**
-3. 打开 Rufus。在**设备**中选择你的 U 盘，点击**选择**并选中该文件（如果是 `.img`，请在文件对话框中选择“所有文件”）。
-4. 点击**开始**。当 Rufus 询问时，选择 **DD 镜像模式**并确认。
+3. 打开 Rufus，在**设备**中选择 U 盘，点击**选择**并选中文件（选 `.img` 时，在文件对话框中选“所有文件”）。
+4. 点击**开始**。Rufus 询问时选择 **DD 镜像模式**并确认。
 5. 重启电脑，打开启动菜单，从 U 盘启动。
 
-在真实电脑上启动之前，请先阅读 [x86_64 镜像](x86_64-images.md)：必须关闭 Secure Boot，且安装程序尚未在真实硬件上测试。
+在真机上启动前请先阅读 [x86_64 镜像](x86_64-images.md)：必须关闭 Secure Boot。
+
+### 在 Linux 上制作 U 盘
+
+下载 `kyanite-x86_64-hw-live.iso`（或下载 `kyanite-x86_64-hw.img.zip` 并解压），用 balenaEtcher 或 `dd` 写入 U 盘：
+
+```sh
+lsblk                                     # 找到你的 U 盘，例如 /dev/sdX
+sudo dd if=kyanite-x86_64-hw-live.iso of=/dev/sdX bs=4M status=progress conv=fsync
+```
+
+把 `/dev/sdX` 换成你的 U 盘。**其中的内容会全部清除，选错设备可能毁掉你的数据。**启动前请阅读 [x86_64 镜像](x86_64-images.md)。
 
 ## Linux
 
 ### PRoot（无需 root）
 
-PRoot 以普通用户身份在一个文件夹中运行 Kyanite。它适用于大多数 Linux 系统（宿主系统必须允许 `ptrace`）。
+PRoot 让 Kyanite 以普通用户身份在一个文件夹中运行，适用于大多数 Linux 系统（宿主系统须允许 `ptrace`）。
 
-1. 用包管理器安装 `proot`，例如在 Debian 或 Ubuntu 上运行 `sudo apt install proot`。
-2. 打开 [Kyanite 的 Releases 页面](https://github.com/StringManolo/Kyanite/releases)，下载与你的架构对应的压缩包：
+1. 用包管理器安装 `proot`，在 Debian 或 Ubuntu 上运行 `sudo apt install proot`。
+2. 在 [Releases 页面](https://github.com/StringManolo/Kyanite/releases)下载对应架构的压缩包：
 
 | 架构 | 压缩包 |
 | --- | --- |
@@ -93,22 +110,22 @@ PRoot 以普通用户身份在一个文件夹中运行 Kyanite。它适用于大
 
 同时下载对应的 `.sha256` 和 `.sha256.sig` 文件。
 
-3. 在包含已下载文件的目录中检查 SHA256 校验和：
+3. 在下载目录中校验 SHA256：
 
 ```sh
 sha256sum -c kyanite-rootfs-aarch64.tar.xz.sha256
 ```
 
-请使用与你下载的压缩包相对应的校验和文件名。若还要验证 Ed25519 签名，请参阅[验证发布版本](../../SECURITY.md#verifying-releases)（英文）。
+请换成你下载的文件名。如需同时验证 Ed25519 签名，见[验证发布文件](../../SECURITY.zh-CN.md#验证发布文件)。
 
-4. 创建一个目录并把压缩包解压到其中（请把压缩包名称换成与你的架构对应的名称）：
+4. 创建目录并解压：
 
 ```sh
 mkdir kyanite
 tar -xpf kyanite-rootfs-aarch64.tar.xz -C kyanite
 ```
 
-5. 启动 Kyanite。一个基本的启动命令如下：
+5. 启动 Kyanite。基本命令如下：
 
 ```sh
 proot --kill-on-exit --link2symlink -0 -r kyanite \
@@ -121,36 +138,17 @@ proot --kill-on-exit --link2symlink -0 -r kyanite \
     /bin/sh -l
 ```
 
-根据宿主环境的不同，启动器可能需要额外的绑定（`-b`）。
+某些宿主环境可能需要额外绑定目录。
 
-### QEMU
-
-QEMU 把 x86_64 磁盘镜像作为虚拟机运行。
-
-```sh
-qemu-system-x86_64 -m 1G -drive file=kyanite-x86_64.img,format=raw
-```
-
-如果你的 CPU 和内核支持，请加上 `-enable-kvm`，这样快得多。镜像在 release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) 中。
-
-### U 盘（真实电脑）
-
-从 release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) 下载 `kyanite-x86_64-hw-live.iso`（或下载 `kyanite-x86_64-hw.img.zip` 并解压），然后用 balenaEtcher 或 `dd` 写入 U 盘：
-
-```sh
-lsblk                                     # 找到你的 U 盘，例如 /dev/sdX
-sudo dd if=kyanite-x86_64-hw-live.iso of=/dev/sdX bs=4M status=progress conv=fsync
-```
-
-请把 `/dev/sdX` 换成你的 U 盘。**U 盘上的所有内容都会被清除，选错设备可能会毁掉你的数据。**启动之前请先阅读 [x86_64 镜像](x86_64-images.md)。
+如果想把 Kyanite 作为完整系统启动，见[电脑或虚拟机](#电脑或虚拟机)。
 
 ## Termux
 
-你需要 [Termux](https://termux.dev/)，可从 F-Droid 或 Termux 的 GitHub Releases 安装。
+需要从 F-Droid 或 Termux 的 GitHub Releases 安装 [Termux](https://termux.dev/)。
 
 ### proot-distro（推荐）
 
-需要 PRoot-Distro 5 或更新版本。最快的方式是使用安装脚本：它会下载适合你手机的压缩包，检查其 SHA256 校验和，安装 Kyanite 并创建 `kyanite` 命令。
+需要 PRoot-Distro 5 或更新版本。最快的方法是使用安装脚本：它会下载适合手机的压缩包、校验 SHA256、安装 Kyanite 并创建 `kyanite` 命令。
 
 ```sh
 pkg update && pkg upgrade
@@ -158,18 +156,18 @@ curl -fsSL https://raw.githubusercontent.com/StringManolo/Kyanite/main/install-t
 sh install-termux.sh
 ```
 
-然后输入 `kyanite` 打开 shell，或输入 `kyanite 命令` 来运行单个命令。
+之后输入 `kyanite` 打开 Shell，或用 `kyanite 命令` 执行单条命令。
 
-同样的操作，分步进行：
+分步操作：
 
 ```sh
 pkg install proot-distro curl
-ARCH=aarch64        # 32 位手机请使用 armv7
+ARCH=aarch64        # 32 位手机用 armv7
 curl -LO https://github.com/StringManolo/Kyanite/releases/latest/download/kyanite-rootfs-$ARCH.tar.xz
 curl -LO https://github.com/StringManolo/Kyanite/releases/latest/download/kyanite-rootfs-$ARCH.tar.xz.sha256
 sha256sum -c kyanite-rootfs-$ARCH.tar.xz.sha256
 proot-distro install ./kyanite-rootfs-$ARCH.tar.xz --name kyanite
-proot-distro login kyanite
+proot-distro login kyanite --isolated --fix-low-ports
 ```
 
 手动创建 `kyanite` 命令：
@@ -178,9 +176,9 @@ proot-distro login kyanite
 cat > "$PREFIX/bin/kyanite" <<LAUNCHER
 #!$PREFIX/bin/sh
 if [ "\$#" -eq 0 ]; then
-  exec proot-distro login kyanite
+  exec proot-distro login kyanite --isolated --fix-low-ports
 else
-  exec proot-distro login kyanite -- "\$@"
+  exec proot-distro login kyanite --isolated --fix-low-ports -- "\$@"
 fi
 LAUNCHER
 chmod 755 "$PREFIX/bin/kyanite"
@@ -190,43 +188,43 @@ chmod 755 "$PREFIX/bin/kyanite"
 
 ### QEMU
 
-这是实验性的方式，而且很慢：QEMU 需要模拟一整台电脑来运行 x86_64 镜像。
+实验性功能，速度较慢：QEMU 要模拟整台电脑来运行 x86_64 镜像。
 
 ```sh
 pkg install qemu-system-x86-64-headless unzip curl
 curl -LO https://github.com/StringManolo/Kyanite/releases/download/qemuTest/kyanite-x86_64.img.zip
 unzip kyanite-x86_64.img.zip
-qemu-system-x86_64 -m 1G -drive file=kyanite-x86_64.img,format=raw -vnc 127.0.0.1:0
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw -vnc 127.0.0.1:0
 ```
 
-在手机上打开 VNC 查看器应用，连接到 `127.0.0.1:5900`。
+在手机上打开 VNC 客户端，连接 `127.0.0.1:5900`。
 
-如果想用图形窗口代替 VNC，下面是作者自己的配置：
+如果想用图形窗口代替 VNC，以下是作者的做法：
 
 1. 安装 Termux 和 Termux:X11。
 2. 在 Termux 中运行：`termux-x11 :0 -listen tcp -ac`
-3. 在 [DebianLiveCD4Android](https://github.com/StringManolo/DebianLiveCD4Android) 中，使用 Alpine rootfs 运行：
+3. 在 [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid) 的 Alpine 系统中运行：
 
 ```sh
 apk add qemu-ui-gtk
 unset SDL_VIDEODRIVER
 export DISPLAY=127.0.0.1:0
-qemu-system-x86_64 -m 1G -drive file=kyanite-x86_64.img,format=raw -display gtk -vga std
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw -display gtk -vga std
 ```
 
 4. 打开 Termux:X11 应用。
 
 ## Docker
 
-这是实验性的方式。请使用与你的 CPU 对应的压缩包（ARM 电脑，例如 Apple Silicon 的 Mac，使用 `aarch64`）。请先下载并检查校验和，方法见 [Linux](#linux) 一节中的 PRoot 步骤。
+实验性功能。请使用与 CPU 匹配的压缩包（Apple Silicon Mac 等 ARM 电脑用 `aarch64`）。先按 [Linux](#linux) 部分的步骤下载并校验。
 
 ```sh
 docker import kyanite-rootfs-x86_64.tar.xz kyanite
 docker run --rm -it kyanite /bin/sh -l
 ```
 
-## 启动行为
+## 启动过程
 
-`/bin/sh` 是指向 `/sbin/init` 的符号链接。当启动器运行 `/bin/sh` 时，Kyanite init 会把 Brush 作为交互式登录 shell 启动。
+`/bin/sh` 是指向 `/sbin/init` 的符号链接。启动器运行 `/bin/sh` 时，Kyanite init 会开启一个会话：登录后进入 Brush。首次交互式启动时，如果还没有普通用户，向导会提示你创建。当程序调用 `sh -c`、运行脚本或通过管道向 `sh` 传递命令时，init 会直接交给 Brush，因此脚本能按预期运行。
 
-关于 shell 和登录环境的更多信息，请参阅[使用指南](usage.md)。
+关于 Shell 的更多内容见[使用指南](usage.md)。

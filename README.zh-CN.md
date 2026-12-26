@@ -38,7 +38,7 @@ Kyanite 是一个用 Rust 编写的轻量级 Linux 系统，从 init 系统、Sh
 
 ### 在电脑或虚拟机上
 
-下载 [x86_64 磁盘镜像](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest)，可用于 VirtualBox、VMware 或 QEMU，也可以制作 U 盘在真机上启动。另外还提供带安装程序的 Live CD。详见[安装指南](docs/zh-CN/installation.md#windows)。
+下载 [x86_64 磁盘镜像](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest)，可用于 VirtualBox、VMware 或 QEMU，也可以制作 U 盘在真机上启动。另外还提供带安装程序的 Live CD。详见[安装指南](docs/zh-CN/installation.md#电脑或虚拟机)。
 
 ### 在 Linux 上（无需 root）
 
@@ -102,9 +102,9 @@ apk update && apk add curl
 | --- | --- |
 | [术语表](docs/zh-CN/glossary.md) | 用通俗的语言解释技术术语 |
 | [Android 指南](docs/zh-CN/android.md) | 在手机上使用 Kyanite |
-| [安装指南](docs/zh-CN/installation.md) | 在 Android、Windows、Linux、Termux 和 Docker 上的分步安装说明 |
+| [安装指南](docs/zh-CN/installation.md) | 在 Android、电脑、虚拟机、Linux、Termux 和 Docker 上的分步安装说明 |
 | [x86_64 镜像](docs/zh-CN/x86_64-images.md) | 用于电脑和虚拟机（QEMU、VirtualBox、VMware）的磁盘镜像 |
-| [用户和账户](docs/users.md)（英文） | 首次启动、`sudo` 和登录选项 |
+| [用户和账户](docs/zh-CN/users.md) | 首次启动、`sudo` 和登录选项 |
 | [使用指南](docs/zh-CN/usage.md) | Shell 环境及个性化设置 |
 | [包管理器（`kpkg`）](docs/zh-CN/kpkg.md) | 命令、选项和软件包管理 |
 | [软件包钩子](docs/zh-CN/package-hooks.md) | Kyanite 如何配置软件包 |

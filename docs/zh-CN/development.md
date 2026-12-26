@@ -1,65 +1,73 @@
-# 开发
+# 开发指南
 
-本指南介绍 Kyanite 的源码结构和构建流程。具体的构建命令和依赖版本，以 GitHub Actions 工作流为准。
+介绍 Kyanite 的源码结构和构建流程。确切的命令和依赖版本以 GitHub Actions 工作流为准。
 
 ## 构建流程
 
-构建定义在：
+定义在：
 
 ```text
 .github/workflows/build-rootfs.yml
 ```
 
-目标平台：
+构建目标：
 
 - `aarch64-unknown-linux-musl`
 - `x86_64-unknown-linux-musl`
+- `armv7-unknown-linux-musleabihf`
 
-概括来说，工作流会：
+大致步骤：
 
 1. 用 `git describe --tags --always` 计算版本号。
 2. 用 Cargo 构建 Kyanite init 和 `kpkg`。
 3. 为 musl 目标构建 Brush 和 uutils coreutils。
-4. 组装根文件系统。
-5. 添加运行时库和辅助软件包。
-6. 应用 `rootfs-overlay/`。
-7. 生成基础系统清单。
-8. 创建压缩包和 SHA256 校验和。
-9. 在发布构建中为校验和签名。
+4. 获取并测试 Debian 密钥环。
+5. 组装 rootfs，加入最新的 `uutils-extra`。
+6. 加入 [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth)（固定版本，校验签名和校验和）和 glibc（`tools/`）。
+7. 覆盖 `rootfs-overlay/`。
+8. 预先生成缺失命令提示（`tools/generate-command-hints.sh`）。
+9. 生成基础系统清单。
+10. 打包并计算 SHA256。
+11. 正式发布版对校验和签名。
 
-## 构建前提
+在推送到 `main`、打 `vX.Y.Z` 标签和手动触发时运行。
 
-目前文档中列出的本地前提条件有：
+## 本地构建要求
 
 - Rust 工具链
 - 所需的 Rust musl 目标
 - `musl-tools`
-- 用于 aarch64 交叉编译的 `gcc-aarch64-linux-gnu`
+- 交叉编译 aarch64 需要 `gcc-aarch64-linux-gnu`
+- 交叉编译 armv7 需要 `gcc-arm-linux-gnueabihf`
 
-请查看工作流，了解当前构建是否还需要其他工具或软件包。
+其他依赖请查看工作流。
 
-## 根文件系统覆盖层
+## rootfs 覆盖层
 
-`rootfs-overlay/` 目录包含会被复制到生成的根文件系统中的文件，包括配置文件和 shell 环境文件。
+`rootfs-overlay/` 中的内容会复制进生成的 rootfs，包括配置和 Shell 环境文件。
 
-修改覆盖层时，请检查文件路径、权限，以及这些更改与基础系统清单和更新机制之间的相互影响。
+修改时请检查路径、权限，以及对基础清单和更新机制的影响。
 
-## 测试更改
+## 测试改动
 
-请使用一次性的根文件系统来测试更改。
+请使用一次性的 rootfs。
 
-如果你在开发包管理器，请测试相关的安装、升级、卸载、修复、配置和审计流程。如果你在开发基础系统更新，请同时测试未修改的文件和被用户改动过的文件。
+改动包管理器时，测试安装、升级、卸载、修复、配置和审计。改动基础系统更新时，未修改和用户修改过的文件都要测试。
 
-## 版本标签
+## GitHub Actions
 
-构建使用 `git describe --tags --always`。发布标签之后的提交可能会被标记为类似 `v0.1.0-3-g1a2b3c4` 的值。如果没有可用的标签，版本号可能就是提交哈希。
+Actions 固定到提交 SHA（可借助 `dev/pin-actions.py`），由 Dependabot 提出更新。
 
-只有形如 `vX.Y.Z` 的发布标签才有资格进行基础系统的自动更新。
+## 版本标识
+
+构建使用 `git describe --tags --always`。发布标签之后的提交可能标为 `v0.1.0-3-g1a2b3c4`；没有标签时版本号可能是提交哈希。
+
+只有 `vX.Y.Z` 标签参与自动更新。
 
 ## 相关文档
 
-- [架构](architecture.md)
+- [架构说明](architecture.md)
 - [包管理器](kpkg.md)
-- [包钩子](package-hooks.md)
-- [发布流程](releases.md)
-- [路线图与调研](roadmap.md)
+- [软件包钩子](package-hooks.md)
+- [版本发布](releases.md)
+- [路线图](roadmap.md)

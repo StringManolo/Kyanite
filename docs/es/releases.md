@@ -39,7 +39,7 @@ KYANITE_SIGNING_KEY
 
 Nunca la subas ni la publiques.
 
-Para verificar una descarga, consulta [verificación de releases](../../SECURITY.md#verifying-releases).
+Para verificar una descarga, consulta [verificación de releases](../../SECURITY.es.md#verificar-las-releases).
 
 ## Changelog
 

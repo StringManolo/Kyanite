@@ -77,7 +77,7 @@ La lista completa está en `/root/.bashrc`.
 
 [`kvi`](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) es lo que se abre con `v`, `vi` y `vim`. Si instalas el `vim` de Debian (`apt install vim`), pasa a usarse Vim, y al desinstalarlo vuelve `kvi`.
 
-`kvi` puede completar texto con IA. Consulta [qué se envía y adónde](../../SECURITY.md#ai-completion-in-kvi) (en inglés).
+`kvi` puede completar texto con IA. Consulta [qué se envía y adónde](../../SECURITY.es.md#autocompletado-con-ia-en-kvi).
 
 ## Comandos que faltan
 
