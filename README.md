@@ -38,7 +38,7 @@ Not sure which one you need? The [Kyanite website](https://stringmanolo.github.i
 
 ### On a PC or virtual machine
 
-Download the [x86_64 disk images](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) for VirtualBox, VMware or QEMU, or to boot a real PC from a USB stick. There is also a live CD with an installer. See the [installation guide](docs/installation.md#windows).
+Download the [x86_64 disk images](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) for VirtualBox, VMware or QEMU, or to boot a real PC from a USB stick. There is also a live CD with an installer. See the [installation guide](docs/installation.md#pc-or-virtual-machine).
 
 ### On Linux (no root needed)
 
@@ -102,7 +102,7 @@ Also in development:
 | --- | --- |
 | [Glossary](docs/glossary.md) | Technical words explained in plain language |
 | [Android guide](docs/android.md) | Using Kyanite on your phone |
-| [Installation](docs/installation.md) | Step-by-step installation on Android, Windows, Linux, Termux and Docker |
+| [Installation](docs/installation.md) | Step-by-step installation on Android, PCs, virtual machines, Linux, Termux and Docker |
 | [x86_64 images](docs/x86_64-images.md) | Disk images for PCs and virtual machines (QEMU, VirtualBox, VMware) |
 | [Users and accounts](docs/users.md) | First run, `sudo` and login options |
 | [Usage](docs/usage.md) | Shell environment and customization |

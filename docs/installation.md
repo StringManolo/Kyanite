@@ -1,12 +1,12 @@
 # Installation
 
-Kyanite runs on Android, Windows, Linux, Termux and Docker. Pick the system you have:
+Kyanite runs on Android, PCs, virtual machines, Linux, Termux and Docker. Pick the system you have:
 
 | You have... | Go to |
 | --- | --- |
 | An Android phone (easiest) | [Android](#android) |
-| A Windows PC | [Windows](#windows) |
-| A Linux PC | [Linux](#linux) |
+| A PC or a virtual machine | [PC or virtual machine](#pc-or-virtual-machine) |
+| A Linux system, without root | [Linux](#linux) |
 | Termux on Android | [Termux](#termux) |
 | Docker | [Docker](#docker) |
 
@@ -33,9 +33,9 @@ Not sure which one? Try the 64-bit one first. If Android refuses to install it, 
 
 The Android application provides its own setup and launch experience. See also the [Android guide](android.md).
 
-## Windows
+## PC or virtual machine
 
-On Windows, Kyanite runs as a virtual machine, or from a USB stick on a real PC. Download the x86_64 disk images from the release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest). To know what each file is, see [x86_64 images](x86_64-images.md).
+Kyanite runs as a virtual machine, or from a USB stick on a real PC, whatever system you use now. Download the files from the release [x86_64 images](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest). To know what each file is, see [x86_64 images](x86_64-images.md).
 
 ### VirtualBox
 
@@ -56,9 +56,17 @@ On Windows, Kyanite runs as a virtual machine, or from a USB stick on a real PC.
 
 ### QEMU
 
-1. Install QEMU for Windows from the [official download page](https://www.qemu.org/download/#windows).
-2. Download `kyanite-x86_64.img.zip` and extract it.
-3. Open PowerShell in the folder with the image and run:
+Download `kyanite-x86_64.img.zip` and extract it.
+
+On Linux, run:
+
+```sh
+qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw
+```
+
+Add `-enable-kvm` if your CPU and kernel support it: it is much faster.
+
+On Windows, install QEMU from the [official download page](https://www.qemu.org/download/#windows), open PowerShell in the folder with the image and run:
 
 ```powershell
 & "C:\Program Files\qemu\qemu-system-x86_64.exe" -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw
@@ -66,7 +74,7 @@ On Windows, Kyanite runs as a virtual machine, or from a USB stick on a real PC.
 
 It is slow without acceleration. Optionally, turn on the Windows feature *Windows Hypervisor Platform* and add `-accel whpx` to the command.
 
-### Rufus (a real PC from a USB stick)
+### USB stick from Windows (Rufus)
 
 1. Download `kyanite-x86_64-hw-live.iso` (a live system with an installer) or `kyanite-x86_64-hw.img.zip` (extract it first), and download [Rufus](https://rufus.ie/).
 2. Plug in a USB stick. **Everything on it will be erased.**
@@ -75,6 +83,17 @@ It is slow without acceleration. Optionally, turn on the Windows feature *Window
 5. Restart the PC, open its boot menu and start from the USB stick.
 
 Before booting a real PC, read [x86_64 images](x86_64-images.md): Secure Boot must be off.
+
+### USB stick from Linux
+
+Download `kyanite-x86_64-hw-live.iso` (or `kyanite-x86_64-hw.img.zip` and extract it). Write the file to a USB stick with balenaEtcher or `dd`:
+
+```sh
+lsblk                                     # find your USB stick, for example /dev/sdX
+sudo dd if=kyanite-x86_64-hw-live.iso of=/dev/sdX bs=4M status=progress conv=fsync
+```
+
+Replace `/dev/sdX` with your USB stick. **Everything on it is erased, and the wrong device can destroy your data.** Then read [x86_64 images](x86_64-images.md) before booting.
 
 ## Linux
 
@@ -123,26 +142,7 @@ proot --kill-on-exit --link2symlink -0 -r kyanite \
 
 A launcher may need additional bindings depending on the host environment.
 
-### QEMU
-
-QEMU runs the x86_64 disk image as a virtual machine. Download `kyanite-x86_64.img.zip`, extract it and run:
-
-```sh
-qemu-system-x86_64 -m 1G -cpu max -drive file=kyanite-x86_64.img,format=raw
-```
-
-Add `-enable-kvm` if your CPU and kernel support it: it is much faster. The image is in the release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest).
-
-### USB stick (a real PC)
-
-Download `kyanite-x86_64-hw-live.iso` (or `kyanite-x86_64-hw.img.zip` and extract it) from the release [x86_64 images for PC/Windows/Linux, QEMU, VirtualBox, VMware, etc.](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest), and write it to a USB stick with balenaEtcher or `dd`:
-
-```sh
-lsblk                                     # find your USB stick, for example /dev/sdX
-sudo dd if=kyanite-x86_64-hw-live.iso of=/dev/sdX bs=4M status=progress conv=fsync
-```
-
-Replace `/dev/sdX` with your USB stick. **Everything on it is erased, and the wrong device can destroy your data.** Then read [x86_64 images](x86_64-images.md) before booting.
+To boot Kyanite as a full system instead, see [PC or virtual machine](#pc-or-virtual-machine).
 
 ## Termux
 
