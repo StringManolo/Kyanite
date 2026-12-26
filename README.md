@@ -2,31 +2,31 @@
 
 # Kyanite
 
-Kyanite is a small Linux system that is easy to carry and easy to use. Its core tools are written in Rust, a programming language that helps avoid many common memory bugs. You can install thousands of extra programs from Debian with a single command.
+Kyanite is a lightweight Linux system written in Rust, from the init system and shell to the package manager, user accounts and everyday commands. Rust helps prevent many common memory bugs. [Run it almost anywhere](#get-kyanite), from your phone to a PC or a web browser. Use `apt` or `apk` to install any program from Debian's repositories.
 
 ![Kyanite login screen](docs/screenshot.png)
 [![Build Kyanite Rootfs](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml/badge.svg)](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml)
 
-## In short
+## Why Kyanite?
 
-- **Small:** a compact base system, quick to download and start.
-- **Safer by design:** the init system, package manager, shell and core commands are written in Rust. The repository has had an [AI-assisted security audit](SECURITY.md#security-audit).
-- **Multi-user:** users, groups, `login` and `sudo`, provided by [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth).
-- **Lots of software:** `kpkg` installs programs from Debian's repositories.
-- **Familiar:** common commands and an interactive shell, ready to use.
-- **Can Run as an app:** it does not replace your operating system. On Android it is a normal app; on Linux it runs inside a folder.
+- **Small rootfs:** about 11 MB to download, with glibc included for Debian packages. Ideal for older phones, rootless setups and lightweight cloud containers.
+- **Safer by design:** memory-safe, verified and [audited](SECURITY.md#security-audit).
+- **Multi-user:** users, groups and `sudo`, just like on any Linux system.
+- **Graphical desktop:** a lightweight desktop, already included in the Android app (work in progress).
+- **Familiar:** if you know Linux, you already know Kyanite.
+- **More than a regular distro:** not only can it boot like any other Linux, it also runs without root, as an Android app or as an unprivileged user on another Linux system.
 
 New to Linux? The [glossary](docs/glossary.md) explains the technical words used here.
 
 ## Get Kyanite
 
-### On Browser
+### In your browser
 
-A special demo of Kyanite running directly in your web browser.
+A very limited demo with a real Linux kernel running in your browser. Nothing to install, but it is only a taste of the full system.
 
 [**Try Kyanite in your browser**](https://unkernel-kyanite.netlify.app) · [Documentation](docs/unkernel-kyanite.md)
 
-### On Android (easiest)
+### On Android (recommended, no root needed)
 
 1. Download Kyanite for Android (.apk):
    - [**64-bit** (most phones)](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)
@@ -34,25 +34,19 @@ A special demo of Kyanite running directly in your web browser.
 2. Open the downloaded file and install it (Android may ask you to allow installing apps from this source).
 3. Open the app and choose how to start Kyanite on the first screen.
 
-Not sure which one to download? The [Kyanite website](https://stringmanolo.github.io/KyaniteAndroid/en/) suggests the right one, and if one does not install, try the other. More details in the [Android guide](docs/android.md). Source code: [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid).
+Not sure which one you need? The [Kyanite website](https://stringmanolo.github.io/KyaniteAndroid/en/) will suggest one. See also the [Android guide](docs/android.md) and the [source code](https://github.com/StringManolo/KyaniteAndroid).
 
-### On Windows
+### On a PC or virtual machine
 
-Run Kyanite in VirtualBox, VMware or QEMU, or start a real PC from a USB stick with Rufus. See the [Windows guide](docs/installation.md#windows).
+Download the [x86_64 disk images](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) for VirtualBox, VMware or QEMU, or to boot a real PC from a USB stick. There is also a live CD with an installer. See the [installation guide](docs/installation.md#windows).
 
-### On Linux
+### On Linux (no root needed)
 
-Download a root filesystem archive from the [Releases page](https://github.com/StringManolo/Kyanite/releases). Three architectures are available:
-
-- `aarch64` (ARM64)
-- `x86_64` (AMD64)
-- `armv7` (32-bit ARM)
-
-Each release includes the archive, its SHA256 checksum and a signature, so you can check that the download is genuine. Follow the [Linux guide](docs/installation.md#linux) step by step. You can also use [Docker](docs/installation.md#docker).
+Download the rootfs for `x86_64`, `aarch64` or `armv7` from the [Releases page](https://github.com/StringManolo/Kyanite/releases) and follow the [Linux guide](docs/installation.md#linux) to run it with PRoot. Releases are signed, and you can also use [Docker](docs/installation.md#docker). For a full boot or a virtual machine, use the [disk images](#on-a-pc-or-virtual-machine).
 
 ### In Termux
 
-Run Kyanite on your phone from Termux, with proot-distro or QEMU. See the [Termux guide](docs/installation.md#termux).
+Install Kyanite with a single script, or run it with proot-distro or QEMU. See the [Termux guide](docs/installation.md#termux).
 
 ## Your first steps
 
@@ -64,11 +58,12 @@ ls         # list the files in this folder
 cd /etc    # move to another folder
 ```
 
-To install software, use `kpkg`:
+To install software, use whichever style you know:
 
 ```sh
-kpkg update
-kpkg add curl
+apt update && apt install curl
+# or
+apk update && apk add curl
 ```
 
 The [usage guide](docs/usage.md) and the [kpkg guide](docs/kpkg.md) have more examples.
@@ -77,20 +72,27 @@ The [usage guide](docs/usage.md) and the [kpkg guide](docs/kpkg.md) have more ex
 
 | Component | What it does |
 | --- | --- |
+| Linux kernel | Included in the disk images (from Alpine); the rootfs uses your system’s kernel |
 | `kyanite-init` | Starts the system and opens the shell |
 | [Brush](https://github.com/reubeno/brush) | The shell: the program where you type commands |
 | [uutils coreutils](https://github.com/uutils/coreutils) | Everyday commands such as `ls` and `cp`, written in Rust |
 | [uutils-extra](https://github.com/StringManolo/uutils-extra) | More commands written in Rust, such as `find`, `grep`, `sed`, `ps`, `tar`, `file` and `free` |
 | [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth) | Users and accounts: `login`, `su`, `sudo`, `visudo` and `passwd` |
+| First-run assistant | Helps you create your first user |
 | `kpkg` | The package manager: installs and removes programs from Debian |
 | glibc runtime | Lets Debian programs run |
-| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | A lightweight Vim-style text editor |
+| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | A lightweight text editor that opens with `vi` or `vim` until you install Vim |
 
 Want to know how the pieces fit together? Read the [architecture guide](docs/architecture.md).
 
 ## Desktop (work in progress)
 
-[KyaniteDesktop](https://github.com/StringManolo/KyaniteDesktop) is a graphical desktop for Kyanite: Openbox plus a panel and wallpaper manager written in Rust. It is already included in [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid). Kyanite itself does not include it yet; it will in the future.
+[Kyanite Desktop](https://github.com/StringManolo/KyaniteDesktop) is a graphical desktop built on Openbox, with a panel and wallpaper manager written in Rust. It ships with [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid) and will come to Kyanite itself later.
+
+Also in development:
+
+- [Kyanite Browser](https://github.com/StringManolo/Kyanite-Browser): a web browser written in Rust (alpha).
+- [Kyanite Chat](https://github.com/StringManolo/KyaniteChat): encrypted peer-to-peer chat in your browser (beta).
 
 ## Documentation
 
@@ -105,7 +107,7 @@ Want to know how the pieces fit together? Read the [architecture guide](docs/arc
 | [Package manager (`kpkg`)](docs/kpkg.md) | Commands, options and package management |
 | [Package hooks](docs/package-hooks.md) | How Kyanite configures packages |
 | [Architecture](docs/architecture.md) | Components and system design |
-| [UnkernelKyanite](docs/unkernel-kyanite.md) | Running Kyanite in a browser: architecture, Wisp networking, Cloudflare quotas and browser limitations |
+| [Browser demo](docs/unkernel-kyanite.md) | How it works and its limitations |
 | [Development](docs/development.md) | Building and working on the source |
 | [Releases](docs/releases.md) | Versioning and release process |
 | [Known limitations](docs/limitations.md) | Current compatibility notes and technical limitations |
@@ -113,8 +115,8 @@ Want to know how the pieces fit together? Read the [architecture guide](docs/arc
 
 ## Security
 
-Security is an important design goal. [SECURITY.md](SECURITY.md) describes the threat model, the protections already in place, known gaps and how to report a vulnerability. Translations: [Español](SECURITY.es.md), [Русский](SECURITY.ru.md), [简体中文](SECURITY.zh-CN.md).
+[SECURITY.md](SECURITY.md) covers the threat model, current protections, known gaps and how to report a vulnerability.
 
 ## Contributing
 
-Kyanite is developed in the open. The [development guide](docs/development.md) explains how to build the project and where to start.
+Found a package that doesn’t work? [Open an issue](https://github.com/StringManolo/Kyanite/issues) and it will get patched. To build Kyanite yourself, see the [development guide](docs/development.md).

@@ -1,112 +1,122 @@
-🇺🇸 English | [🇪🇸 Español](README.es.md) | [🇷🇺 Русский](README.ru.md) | [🇨🇳 简体中文](README.zh-CN.md)
+🇷🇺 Русский | [🇺🇸 English](README.md) | [🇪🇸 Español](README.es.md) | [🇨🇳 简体中文](README.zh-CN.md)
 
 # Kyanite
 
-Kyanite — небольшая Linux-система, которую удобно переносить и использовать. Её основные инструменты написаны на Rust — языке программирования, помогающем избежать многих распространённых ошибок работы с памятью. Тысячи дополнительных программ из репозиториев Debian можно установить одной командой.
+Kyanite — это лёгкая Linux-система, написанная на Rust: от init и командной оболочки до менеджера пакетов, учётных записей и повседневных команд. Rust помогает избежать многих распространённых ошибок работы с памятью. [Запускайте её практически где угодно](#как-получить-kyanite): на телефоне, на ПК или в браузере. Любую программу из репозиториев Debian можно установить через `apt` или `apk`.
 
-![Экран входа Kyanite](docs/screenshot.png)
-[![Сборка корневой файловой системы Kyanite](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml/badge.svg)](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml)
+![Kyanite login screen](docs/screenshot.png)
+[![Build Kyanite Rootfs](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml/badge.svg)](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml)
 
-## Кратко
+## Почему Kyanite?
 
-- **Компактная:** небольшая базовая система, которую быстро скачать и запустить.
-- **Безопасность заложена в основу:** система инициализации, менеджер пакетов, командная оболочка и основные команды написаны на Rust.
-- **Много программ:** `kpkg` устанавливает приложения из репозиториев Debian.
-- **Привычная среда:** стандартные команды и интерактивная оболочка готовы к работе.
-- **Работает как приложение:** не заменяет операционную систему. На Android это обычное приложение, а в Linux система запускается внутри каталога.
+- **Крошечный rootfs:** скачать нужно всего около 11 МБ, а glibc для пакетов Debian уже внутри. Отлично подходит для старых телефонов, систем без root-доступа и лёгких облачных контейнеров.
+- **Безопасность заложена в основу:** безопасная работа с памятью, проверка подлинности и [аудит](SECURITY.ru.md#аудит-безопасности).
+- **Многопользовательская:** пользователи, группы и `sudo` — как в любом Linux.
+- **Графический рабочий стол:** лёгкое окружение, уже входящее в приложение для Android (в разработке).
+- **Всё знакомо:** умеете работать в Linux — значит, умеете и в Kyanite.
+- **Больше, чем обычный дистрибутив:** Kyanite не только загружается, как любой другой Linux, но и работает без root — приложением на Android или от имени обычного пользователя в другой Linux-системе.
 
-Впервые знакомишься с Linux? В [глоссарии](docs/ru/glossary.md) простым языком объясняются технические термины из этого документа.
+Только знакомитесь с Linux? Все технические термины объясняются в [глоссарии](docs/ru/glossary.md).
 
 ## Как получить Kyanite
 
 ### В браузере
 
-Специальная демонстрационная версия Kyanite, которая запускается прямо в веб-браузере.
+Сильно урезанная демоверсия с настоящим ядром Linux прямо в браузере. Устанавливать ничего не нужно, но это лишь малая часть возможностей системы.
 
 [**Попробовать Kyanite в браузере**](https://unkernel-kyanite.netlify.app) · [Документация](docs/ru/unkernel-kyanite.md)
 
-### На Android (самый простой способ)
+### На Android (рекомендуется, root не нужен)
 
-1. Скачай Kyanite для Android (.apk):
-   - [**64-разрядная версия** (большинство телефонов)](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)
-   - [32-разрядная версия (старые телефоны)](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/kyanite_v7.apk)
-2. Открой загруженный файл и установи его (Android может попросить разрешить установку приложений из этого источника).
-3. Запусти приложение и на первом экране выбери способ запуска Kyanite.
+1. Скачайте Kyanite для Android (.apk):
+   - [**64-разрядная версия** (для большинства телефонов)](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)
+   - [32-разрядная версия (для старых телефонов)](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/kyanite_v7.apk)
+2. Откройте скачанный файл и установите приложение (Android может попросить разрешить установку из этого источника).
+3. Запустите приложение и на первом экране выберите, как запустить Kyanite.
 
-Не знаешь, какую версию скачать? [Сайт Kyanite](https://stringmanolo.github.io/KyaniteAndroid/en/) подскажет подходящий вариант. Если одна версия не устанавливается, попробуй другую. Подробнее — в [руководстве по Android](docs/ru/android.md). Исходный код: [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid).
+Не знаете, какая версия вам нужна? [Сайт Kyanite](https://stringmanolo.github.io/KyaniteAndroid/en/) подскажет. Есть также [руководство для Android](docs/ru/android.md) и [исходный код](https://github.com/StringManolo/KyaniteAndroid).
 
-### В Windows
+### На ПК или в виртуальной машине
 
-Запусти Kyanite в VirtualBox, VMware или QEMU либо загрузи обычный ПК с USB-накопителя, подготовленного с помощью Rufus. См. [руководство по Windows](docs/ru/installation.md#windows).
+Скачайте [образы дисков x86_64](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) для VirtualBox, VMware или QEMU либо для загрузки настоящего ПК с USB-накопителя. Есть и live CD с установщиком. Подробности — в [руководстве по установке](docs/ru/installation.md#windows).
 
-### В Linux
+### В Linux (без root)
 
-Скачай архив корневой файловой системы со [страницы релизов](https://github.com/StringManolo/Kyanite/releases). Доступны три архитектуры:
-
-- `aarch64` (ARM64)
-- `x86_64` (AMD64)
-- `armv7` (32-разрядный ARM)
-
-Каждый релиз содержит архив, контрольную сумму SHA256 и подпись, позволяющие проверить подлинность загрузки. Следуй пошаговому [руководству по Linux](docs/ru/installation.md#linux). Также можно использовать [Docker](docs/ru/installation.md#docker).
+Скачайте rootfs для `x86_64`, `aarch64` или `armv7` со [страницы релизов](https://github.com/StringManolo/Kyanite/releases) и запустите его через PRoot по [инструкции для Linux](docs/ru/installation.md#linux). Релизы подписаны; можно использовать и [Docker](docs/ru/installation.md#docker). Если нужна полноценная загрузка или виртуальная машина, возьмите [образы дисков](#на-пк-или-в-виртуальной-машине).
 
 ### В Termux
 
-Запусти Kyanite на телефоне из Termux с помощью proot-distro или QEMU. См. [руководство по Termux](docs/ru/installation.md#termux).
+Установите Kyanite одним скриптом или запустите его через proot-distro или QEMU. Подробности — в [руководстве для Termux](docs/ru/installation.md#termux).
 
 ## Первые шаги
 
-После запуска Kyanite попробуй несколько основных команд:
+Запустив Kyanite, попробуйте несколько простых команд:
 
 ```sh
-pwd        # показать текущий каталог
-ls         # вывести список файлов в этом каталоге
-cd /etc    # перейти в другой каталог
+pwd        # показать текущую папку
+ls         # показать файлы в этой папке
+cd /etc    # перейти в другую папку
 ```
 
-Для установки программ используй `kpkg`:
+Устанавливайте программы так, как вам привычнее:
 
 ```sh
-kpkg update
-kpkg add curl
+apt update && apt install curl
+# или
+apk update && apk add curl
 ```
 
-Дополнительные примеры есть в [руководстве пользователя](docs/ru/usage.md) и [руководстве по kpkg](docs/ru/kpkg.md).
+Больше примеров — в [руководстве по использованию](docs/ru/usage.md) и [руководстве по kpkg](docs/ru/kpkg.md).
 
 ## Что входит в систему?
 
 | Компонент | Назначение |
 | --- | --- |
-| `kyanite-init` | Запускает систему и открывает командную оболочку |
-| [Brush](https://github.com/reubeno/brush) | Командная оболочка, в которой вводятся команды |
-| [uutils coreutils](https://github.com/uutils/coreutils) | Повседневные команды, например `ls` и `cp`, написанные на Rust |
+| Ядро Linux | Есть в образах дисков (из Alpine); с rootfs используется ядро вашей системы |
+| `kyanite-init` | Запускает систему и открывает оболочку |
+| [Brush](https://github.com/reubeno/brush) | Оболочка — программа, в которой вы вводите команды |
+| [uutils coreutils](https://github.com/uutils/coreutils) | Повседневные команды, такие как `ls` и `cp`, написанные на Rust |
+| [uutils-extra](https://github.com/StringManolo/uutils-extra) | Другие команды на Rust: `find`, `grep`, `sed`, `ps`, `tar`, `file`, `free` |
+| [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth) | Пользователи и учётные записи: `login`, `su`, `sudo`, `visudo` и `passwd` |
+| Мастер первого запуска | Помогает создать первого пользователя |
 | `kpkg` | Менеджер пакетов: устанавливает и удаляет программы из Debian |
-| Среда выполнения glibc | Позволяет запускать программы Debian |
-| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | Лёгкий текстовый редактор в стиле Vim |
+| Библиотеки glibc | Позволяют запускать программы из Debian |
+| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | Лёгкий текстовый редактор: открывается по `vi` или `vim`, пока не установлен Vim |
 
-Хочешь узнать, как взаимодействуют компоненты? Прочитай [руководство по архитектуре](docs/ru/architecture.md).
+Хотите узнать, как всё это устроено? Прочитайте [описание архитектуры](docs/ru/architecture.md).
+
+## Рабочий стол (в разработке)
+
+[Kyanite Desktop](https://github.com/StringManolo/KyaniteDesktop) — графическое окружение на базе Openbox с панелью и менеджером обоев, написанными на Rust. Оно уже входит в [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid), а позже появится и в самом Kyanite.
+
+Также разрабатываются:
+
+- [Kyanite Browser](https://github.com/StringManolo/Kyanite-Browser) — веб-браузер на Rust (альфа-версия).
+- [Kyanite Chat](https://github.com/StringManolo/KyaniteChat) — зашифрованный P2P-чат прямо в браузере (бета-версия).
 
 ## Документация
 
-| Руководство | Содержание |
+| Руководство | О чём оно |
 | --- | --- |
-| [Глоссарий](docs/ru/glossary.md) | Технические термины простым языком |
-| [Руководство по Android](docs/ru/android.md) | Использование Kyanite на телефоне |
-| [Установка](docs/ru/installation.md) | Пошаговая установка на Android, Windows, Linux, Termux и Docker |
-| [Образы x86_64](docs/ru/x86_64-images.md) | Дисковые образы для ПК и виртуальных машин (QEMU, VirtualBox, VMware) |
-| [Использование](docs/ru/usage.md) | Командная оболочка и настройка |
-| [Менеджер пакетов (`kpkg`)](docs/ru/kpkg.md) | Команды, параметры и управление пакетами |
-| [Сценарии настройки пакетов](docs/ru/package-hooks.md) | Как Kyanite настраивает пакеты |
+| [Глоссарий](docs/ru/glossary.md) | Технические термины простыми словами |
+| [Руководство для Android](docs/ru/android.md) | Как пользоваться Kyanite на телефоне |
+| [Установка](docs/ru/installation.md) | Пошаговая установка на Android, Windows, Linux, в Termux и Docker |
+| [Образы x86_64](docs/ru/x86_64-images.md) | Образы дисков для ПК и виртуальных машин (QEMU, VirtualBox, VMware) |
+| [Пользователи и учётные записи](docs/users.md) (на английском) | Первый запуск, `sudo` и параметры входа |
+| [Использование](docs/ru/usage.md) | Окружение оболочки и его настройка |
+| [Менеджер пакетов (`kpkg`)](docs/ru/kpkg.md) | Команды, параметры и работа с пакетами |
+| [Хуки пакетов](docs/ru/package-hooks.md) | Как Kyanite настраивает пакеты |
 | [Архитектура](docs/ru/architecture.md) | Компоненты и устройство системы |
-| [UnkernelKyanite](docs/ru/unkernel-kyanite.md) | Запуск Kyanite в браузере: архитектура, сеть Wisp, квоты Cloudflare и ограничения браузера |
+| [Демо в браузере](docs/ru/unkernel-kyanite.md) | Как оно работает и какие у него ограничения |
 | [Разработка](docs/ru/development.md) | Сборка и работа с исходным кодом |
-| [Релизы](docs/ru/releases.md) | Версионирование и выпуск релизов |
-| [Известные ограничения](docs/ru/limitations.md) | Текущая совместимость и технические ограничения |
-| [План развития](docs/ru/roadmap.md) | Направления исследований и возможные будущие улучшения |
+| [Релизы](docs/ru/releases.md) | Нумерация версий и порядок выпуска |
+| [Известные ограничения](docs/ru/limitations.md) | Текущие замечания о совместимости и технические ограничения |
+| [Планы развития](docs/ru/roadmap.md) | Изучаемые идеи и возможные улучшения |
 
 ## Безопасность
 
-Безопасность — одна из важных целей проекта. В [SECURITY.md](SECURITY.md) описаны модель угроз, реализованные меры защиты, известные пробелы и способы сообщить об уязвимости. Переводы: [Español](SECURITY.es.md), [Русский](SECURITY.ru.md), [简体中文](SECURITY.zh-CN.md).
+В [SECURITY.ru.md](SECURITY.ru.md) описаны модель угроз, действующие меры защиты, известные пробелы и порядок сообщения об уязвимостях.
 
 ## Участие в проекте
 
-Kyanite разрабатывается открыто. В [руководстве для разработчиков](docs/ru/development.md) объясняется, как собрать систему и с чего начать.
+Какой-то пакет не работает? [Создайте issue](https://github.com/StringManolo/Kyanite/issues) — для него сделают патч. Чтобы собрать Kyanite самостоятельно, загляните в [руководство разработчика](docs/ru/development.md).

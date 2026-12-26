@@ -25,6 +25,10 @@ Este es el único canal de reporte y no se promete ningún plazo de respuesta ni
 - Hacer la instalación de paquetes conservadora: descargas verificadas, extracción restringida y ninguna ejecución de código arbitrario durante la instalación.
 - Autenticar todo lo que llega al sistema: los metadatos del repositorio (OpenPGP) y las actualizaciones del sistema base (Ed25519).
 
+## Auditoría de seguridad
+
+Todo el repositorio se auditó con Claude Opus 5.5 y ChatGPT 6.1 (Terra y Sol), todos con un nivel de razonamiento alto, y se corrigieron las vulnerabilidades encontradas. Fue una auditoría asistida por IA.
+
 ## Modelo de amenazas
 
 Kyanite se ejecuta en dos tipos de entorno. Sus propiedades de seguridad son muy distintas.

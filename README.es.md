@@ -1,112 +1,122 @@
-🇺🇸 English | [🇪🇸 Español](README.es.md) | [🇷🇺 Русский](README.ru.md) | [🇨🇳 简体中文](README.zh-CN.md)
+🇪🇸 Español | [🇺🇸 English](README.md) | [🇷🇺 Русский](README.ru.md) | [🇨🇳 简体中文](README.zh-CN.md)
 
 # Kyanite
 
-Kyanite es un pequeño sistema Linux, fácil de transportar y de usar. Sus herramientas principales están escritas en Rust, un lenguaje de programación que ayuda a evitar muchos errores habituales de memoria. Puedes instalar miles de programas adicionales desde Debian con un solo comando.
+Kyanite es un sistema Linux ligero escrito en Rust, desde el sistema de inicio y la shell hasta el gestor de paquetes, las cuentas de usuario y los comandos del día a día. Rust ayuda a prevenir muchos de los errores de memoria más habituales. [Funciona casi en cualquier sitio](#obtener-kyanite), desde el móvil hasta un PC o el navegador. Con `apt` o `apk` puedes instalar cualquier programa de los repositorios de Debian.
 
-![Pantalla de inicio de sesión de Kyanite](docs/screenshot.png)
-[![Compilación de Kyanite Rootfs](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml/badge.svg)](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml)
+![Kyanite login screen](docs/screenshot.png)
+[![Build Kyanite Rootfs](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml/badge.svg)](https://github.com/StringManolo/Kyanite/actions/workflows/build-rootfs.yml)
 
-## En pocas palabras
+## ¿Por qué Kyanite?
 
-- **Pequeño:** un sistema base compacto, rápido de descargar e iniciar.
-- **Más seguro desde el diseño:** el sistema de inicio, el gestor de paquetes, la shell y los comandos básicos están escritos en Rust.
-- **Mucho software:** `kpkg` instala programas desde los repositorios de Debian.
-- **Familiar:** comandos habituales y una shell interactiva, listos para usar.
-- **Puede ejecutarse como una aplicación:** no sustituye a tu sistema operativo. En Android es una aplicación normal; en Linux se ejecuta dentro de una carpeta.
+- **Rootfs diminuto:** apenas 11 MB de descarga, con glibc incluida para los paquetes de Debian. Ideal para móviles antiguos, entornos sin root y contenedores ligeros en la nube.
+- **Más seguro desde el diseño:** con memoria segura, verificado y [auditado](SECURITY.es.md#auditoría-de-seguridad).
+- **Multiusuario:** usuarios, grupos y `sudo`, como en cualquier Linux.
+- **Escritorio gráfico:** un escritorio ligero que ya viene en la aplicación de Android (en desarrollo).
+- **Familiar:** si sabes usar Linux, ya sabes usar Kyanite.
+- **Más que una distro al uso:** además de arrancar como cualquier otro Linux, funciona sin root, ya sea como aplicación de Android o con un usuario sin privilegios en otro sistema Linux.
 
-¿Es tu primer contacto con Linux? El [glosario](docs/es/glossary.md) explica los términos técnicos utilizados aquí.
+¿Acabas de llegar a Linux? El [glosario](docs/es/glossary.md) explica los términos técnicos que aparecen aquí.
 
 ## Obtener Kyanite
 
 ### En el navegador
 
-Una demo especial de Kyanite que se ejecuta directamente en tu navegador web.
+Una demo muy limitada, con un kernel Linux real funcionando en tu navegador. No hay que instalar nada, pero es solo una pequeña muestra del sistema completo.
 
-[**Prueba Kyanite en tu navegador**](https://unkernel-kyanite.netlify.app) · [Documentación](docs/es/unkernel-kyanite.md)
+[**Prueba Kyanite en el navegador**](https://unkernel-kyanite.netlify.app) · [Documentación](docs/es/unkernel-kyanite.md)
 
-### En Android (la opción más sencilla)
+### En Android (recomendado, sin root)
 
 1. Descarga Kyanite para Android (.apk):
-   - [**64 bits** (la mayoría de los teléfonos)](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)
-   - [32 bits (teléfonos antiguos)](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/kyanite_v7.apk)
-2. Abre el archivo descargado e instálalo (Android puede pedirte permiso para instalar aplicaciones desde esta fuente).
-3. Abre la aplicación y elige cómo iniciar Kyanite en la primera pantalla.
+   - [**64 bits** (la mayoría de los móviles)](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/Kyanite.apk)
+   - [32 bits (móviles antiguos)](https://github.com/StringManolo/KyaniteAndroid/releases/latest/download/kyanite_v7.apk)
+2. Abre el archivo descargado e instálalo (puede que Android te pida permiso para instalar aplicaciones de este origen).
+3. Abre la aplicación y, en la primera pantalla, elige cómo quieres arrancar Kyanite.
 
-¿No sabes cuál descargar? La [web de Kyanite](https://stringmanolo.github.io/KyaniteAndroid/en/) te recomienda la versión adecuada. Si una no se instala, prueba la otra. Encontrarás más detalles en la [guía de Android](docs/es/android.md). Código fuente: [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid).
+¿No sabes cuál necesitas? La [web de Kyanite](https://stringmanolo.github.io/KyaniteAndroid/en/) te lo dice. También tienes la [guía de Android](docs/es/android.md) y el [código fuente](https://github.com/StringManolo/KyaniteAndroid).
 
-### En Windows
+### En un PC o máquina virtual
 
-Ejecuta Kyanite en VirtualBox, VMware o QEMU, o inicia un PC real desde una memoria USB con Rufus. Consulta la [guía de Windows](docs/es/installation.md#windows).
+Descarga las [imágenes de disco x86_64](https://github.com/StringManolo/Kyanite/releases/tag/qemuTest) para usarlas en VirtualBox, VMware o QEMU, o para arrancar un PC desde un USB. También hay un live CD con instalador. Consulta la [guía de instalación](docs/es/installation.md#windows).
 
-### En Linux
+### En Linux (sin root)
 
-Descarga un archivo del sistema de archivos raíz desde la [página de versiones](https://github.com/StringManolo/Kyanite/releases). Hay tres arquitecturas disponibles:
-
-- `aarch64` (ARM64)
-- `x86_64` (AMD64)
-- `armv7` (ARM de 32 bits)
-
-Cada versión incluye el archivo, su suma de comprobación SHA256 y una firma, para que puedas comprobar que la descarga es auténtica. Sigue paso a paso la [guía de Linux](docs/es/installation.md#linux). También puedes utilizar [Docker](docs/es/installation.md#docker).
+Descarga el rootfs para `x86_64`, `aarch64` o `armv7` desde la [página de Releases](https://github.com/StringManolo/Kyanite/releases) y sigue la [guía de Linux](docs/es/installation.md#linux) para usarlo con PRoot. Las versiones publicadas van firmadas, y también puedes usar [Docker](docs/es/installation.md#docker). Si prefieres arrancar el sistema completo o usar una máquina virtual, descarga las [imágenes de disco](#en-un-pc-o-máquina-virtual).
 
 ### En Termux
 
-Ejecuta Kyanite en tu teléfono desde Termux, con proot-distro o QEMU. Consulta la [guía de Termux](docs/es/installation.md#termux).
+Instala Kyanite con un solo script, o úsalo con proot-distro o QEMU. Consulta la [guía de Termux](docs/es/installation.md#termux).
 
 ## Primeros pasos
 
-Una vez que Kyanite esté en marcha, puedes probar algunos comandos básicos:
+Con Kyanite ya en marcha, prueba algunos comandos básicos:
 
 ```sh
-pwd        # muestra la carpeta en la que estás
-ls         # muestra los archivos de esta carpeta
-cd /etc    # cambia a otra carpeta
+pwd        # muestra en qué carpeta estás
+ls         # lista los archivos de la carpeta
+cd /etc    # cambia de carpeta
 ```
 
-Para instalar software, utiliza `kpkg`:
+Para instalar programas, usa la sintaxis que ya conozcas:
 
 ```sh
-kpkg update
-kpkg add curl
+apt update && apt install curl
+# o
+apk update && apk add curl
 ```
 
-La [guía de uso](docs/es/usage.md) y la [guía de kpkg](docs/es/kpkg.md) contienen más ejemplos.
+Tienes más ejemplos en la [guía de uso](docs/es/usage.md) y en la [guía de kpkg](docs/es/kpkg.md).
 
 ## ¿Qué incluye?
 
-| Componente | Función |
+| Componente | Para qué sirve |
 | --- | --- |
-| `kyanite-init` | Inicia el sistema y abre la shell |
-| [Brush](https://github.com/reubeno/brush) | La shell: el programa en el que escribes comandos |
-| [uutils coreutils](https://github.com/uutils/coreutils) | Comandos cotidianos como `ls` y `cp`, escritos en Rust |
-| `kpkg` | El gestor de paquetes: instala y elimina programas de Debian |
-| Entorno de ejecución de glibc | Permite ejecutar programas de Debian |
-| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | Editor de texto ligero, al estilo de Vim |
+| Kernel Linux | Incluido en las imágenes de disco (el de Alpine); el rootfs usa el de tu sistema |
+| `kyanite-init` | Arranca el sistema y abre la shell |
+| [Brush](https://github.com/reubeno/brush) | La shell: el programa donde escribes los comandos |
+| [uutils coreutils](https://github.com/uutils/coreutils) | Comandos del día a día, como `ls` y `cp`, escritos en Rust |
+| [uutils-extra](https://github.com/StringManolo/uutils-extra) | Más comandos escritos en Rust, como `find`, `grep`, `sed`, `ps`, `tar`, `file` y `free` |
+| [KyaniteAuth](https://github.com/StringManolo/KyaniteAuth) | Usuarios y cuentas: `login`, `su`, `sudo`, `visudo` y `passwd` |
+| Asistente de primer arranque | Te ayuda a crear tu primer usuario |
+| `kpkg` | El gestor de paquetes: instala y desinstala programas de Debian |
+| Runtime de glibc | Permite ejecutar los programas de Debian |
+| [kvi](https://github.com/StringManolo/uutils-extra/blob/main/KVI.md) | Un editor de texto ligero que se abre con `vi` o `vim` mientras no instales Vim |
 
-¿Quieres saber cómo encajan todas las piezas? Lee la [guía de arquitectura](docs/es/architecture.md).
+¿Quieres saber cómo encajan las piezas? Lee la [guía de arquitectura](docs/es/architecture.md).
+
+## Escritorio (en desarrollo)
+
+[Kyanite Desktop](https://github.com/StringManolo/KyaniteDesktop) es un escritorio gráfico basado en Openbox, con un panel y un gestor de fondos de pantalla escritos en Rust. Ya viene en [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid) y más adelante llegará al propio Kyanite.
+
+También están en desarrollo:
+
+- [Kyanite Browser](https://github.com/StringManolo/Kyanite-Browser): un navegador web escrito en Rust (alpha).
+- [Kyanite Chat](https://github.com/StringManolo/KyaniteChat): chat cifrado entre pares desde el navegador (beta).
 
 ## Documentación
 
 | Guía | Contenido |
 | --- | --- |
-| [Glosario](docs/es/glossary.md) | Explicación de términos técnicos en lenguaje sencillo |
-| [Guía de Android](docs/es/android.md) | Cómo usar Kyanite en tu teléfono |
+| [Glosario](docs/es/glossary.md) | Los términos técnicos, explicados con palabras sencillas |
+| [Guía de Android](docs/es/android.md) | Cómo usar Kyanite en el móvil |
 | [Instalación](docs/es/installation.md) | Instalación paso a paso en Android, Windows, Linux, Termux y Docker |
 | [Imágenes x86_64](docs/es/x86_64-images.md) | Imágenes de disco para PC y máquinas virtuales (QEMU, VirtualBox, VMware) |
-| [Uso](docs/es/usage.md) | Entorno de shell y personalización |
+| [Usuarios y cuentas](docs/users.md) (en inglés) | Primer arranque, `sudo` y opciones de inicio de sesión |
+| [Uso](docs/es/usage.md) | El entorno de la shell y cómo personalizarlo |
 | [Gestor de paquetes (`kpkg`)](docs/es/kpkg.md) | Comandos, opciones y gestión de paquetes |
 | [Hooks de paquetes](docs/es/package-hooks.md) | Cómo configura Kyanite los paquetes |
 | [Arquitectura](docs/es/architecture.md) | Componentes y diseño del sistema |
-| [UnkernelKyanite](docs/es/unkernel-kyanite.md) | Ejecutar Kyanite en un navegador: arquitectura, red Wisp, cuotas de Cloudflare y limitaciones del navegador |
-| [Desarrollo](docs/es/development.md) | Cómo compilar y trabajar con el código fuente |
-| [Versiones](docs/es/releases.md) | Versionado y proceso de publicación |
-| [Limitaciones conocidas](docs/es/limitations.md) | Notas actuales de compatibilidad y limitaciones técnicas |
-| [Hoja de ruta](docs/es/roadmap.md) | Áreas en exploración y posibles mejoras futuras |
+| [Demo del navegador](docs/es/unkernel-kyanite.md) | Cómo funciona y qué limitaciones tiene |
+| [Desarrollo](docs/es/development.md) | Cómo compilar y trabajar con el código |
+| [Versiones](docs/es/releases.md) | Numeración de versiones y proceso de publicación |
+| [Limitaciones conocidas](docs/es/limitations.md) | Notas de compatibilidad y limitaciones técnicas actuales |
+| [Hoja de ruta](docs/es/roadmap.md) | Ideas en estudio y posibles mejoras |
 
 ## Seguridad
 
-La seguridad es un objetivo importante del diseño. [SECURITY.md](SECURITY.md) describe el modelo de amenazas, las protecciones existentes, las carencias conocidas y cómo informar de una vulnerabilidad. Traducciones: [Español](SECURITY.es.md), [Русский](SECURITY.ru.md), [简体中文](SECURITY.zh-CN.md).
+[SECURITY.es.md](SECURITY.es.md) explica el modelo de amenazas, las protecciones actuales, las carencias conocidas y cómo informar de una vulnerabilidad.
 
-## Colaborar
+## Contribuir
 
-Kyanite se desarrolla de forma abierta. La [guía de desarrollo](docs/es/development.md) explica cómo compilarlo y por dónde empezar.
+¿Algún paquete no funciona? [Abre una incidencia](https://github.com/StringManolo/Kyanite/issues) y se parcheará. Si quieres compilar Kyanite, consulta la [guía de desarrollo](docs/es/development.md).
