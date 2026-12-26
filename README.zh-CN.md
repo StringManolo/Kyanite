@@ -89,6 +89,8 @@ apk update && apk add curl
 
 [Kyanite Desktop](https://github.com/StringManolo/KyaniteDesktop) 是基于 Openbox 的图形桌面，配有用 Rust 编写的面板和壁纸管理器。[KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid) 已经内置它，今后 Kyanite 本身也会包含。
 
+![Kyanite Desktop](docs/desktop.jpg)
+
 同样在开发中的还有：
 
 - [Kyanite Browser](https://github.com/StringManolo/Kyanite-Browser)：用 Rust 编写的网页浏览器（alpha 版）。

@@ -89,6 +89,8 @@ Tienes más ejemplos en la [guía de uso](docs/es/usage.md) y en la [guía de kp
 
 [Kyanite Desktop](https://github.com/StringManolo/KyaniteDesktop) es un escritorio gráfico basado en Openbox, con un panel y un gestor de fondos de pantalla escritos en Rust. Ya viene en [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid) y más adelante llegará al propio Kyanite.
 
+![Kyanite Desktop](docs/desktop.jpg)
+
 También están en desarrollo:
 
 - [Kyanite Browser](https://github.com/StringManolo/Kyanite-Browser): un navegador web escrito en Rust (alpha).

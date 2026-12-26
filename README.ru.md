@@ -89,6 +89,8 @@ apk update && apk add curl
 
 [Kyanite Desktop](https://github.com/StringManolo/KyaniteDesktop) — графическое окружение на базе Openbox с панелью и менеджером обоев, написанными на Rust. Оно уже входит в [KyaniteAndroid](https://github.com/StringManolo/KyaniteAndroid), а позже появится и в самом Kyanite.
 
+![Kyanite Desktop](docs/desktop.jpg)
+
 Также разрабатываются:
 
 - [Kyanite Browser](https://github.com/StringManolo/Kyanite-Browser) — веб-браузер на Rust (альфа-версия).
