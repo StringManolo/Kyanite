@@ -1,1 +1,1 @@
-depends ncurses-term
+depends ncurses-term ncurses-base
