@@ -9,6 +9,16 @@ if [ -z "${PATH:-}" ]; then
 fi
 export PATH
 
+# Desktop (KyaniteAndroid): `login`, `su -` and `sudo` start with a clean
+# environment and drop these. Set them again when the sockets are there.
+if [ -z "${DISPLAY:-}" ] && [ -S /tmp/.X11-unix/X1 ]; then
+  export DISPLAY=:1
+  export GDK_GL="${GDK_GL:-disable}"
+fi
+if [ -z "${PULSE_SERVER:-}" ] && [ -S /run/kyanite/pulse.sock ]; then
+  export PULSE_SERVER=unix:/run/kyanite/pulse.sock
+fi
+
 # MOTD: every executable script in /etc/update-motd.d/ (in name order), then
 # the static /etc/motd. Scripts are run with /bin/brush on purpose: /bin/sh is
 # kyanite-init, so a "#!/bin/sh" shebang would not work here.
