@@ -1,0 +1,133 @@
+name: Package compatibility
+
+# Installs and smoke-tests the most popular Debian packages on the latest Kyanite release, under proot-firewall.
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: Architecture
+        type: choice
+        options: [x86_64, aarch64]
+        default: x86_64
+      count:
+        description: How many packages (by popcon installations)
+        default: "100"
+      packages:
+        description: "Test only these packages (space separated), instead of popcon"
+        default: ""
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+env:
+  ARCH: ${{ inputs.arch || 'x86_64' }}
+  # proot-firewall's release binaries are linked against Android's libc: build the same source for the runner.
+  PROOT_REF: 5266a7473d1e94baf26485df3cefdd531aa88851
+
+jobs:
+  prepare:
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libtalloc-dev
+          if [ "$ARCH" = aarch64 ]; then sudo apt-get install -y -qq gcc-arm-linux-gnueabihf; fi
+
+      - name: Build proot-firewall
+        run: |
+          git init -q pf && cd pf
+          git fetch -q --depth 1 https://github.com/StringManolo/proot-firewall "$PROOT_REF"
+          git checkout -q FETCH_HEAD
+          if [ "$ARCH" = aarch64 ]; then
+            # the makefile builds the 32-bit loader with "$(CC) -m32", which aarch64 gcc does not support
+            cat > "$RUNNER_TEMP/cc" <<'WRAP'
+          #!/bin/bash
+          a=(); m32=0
+          for x in "$@"; do if [ "$x" = -m32 ]; then m32=1; else a+=("$x"); fi; done
+          if [ $m32 = 1 ]; then exec arm-linux-gnueabihf-gcc "${a[@]}"; fi
+          exec gcc "${a[@]}"
+          WRAP
+            chmod +x "$RUNNER_TEMP/cc"
+            export CC="$RUNNER_TEMP/cc"
+          fi
+          make -C src -j"$(nproc)" proot
+          mkdir -p ../stage && cp src/proot ../stage/proot
+          ../stage/proot --version
+
+      - name: Download and verify the latest rootfs
+        run: |
+          base=https://github.com/${{ github.repository }}/releases/latest/download
+          tar=kyanite-rootfs-$ARCH.tar.xz
+          for f in "$tar" "$tar.sha256" "$tar.sha256.sig"; do curl -fsSLO --retry 3 "$base/$f"; done
+          ok=0
+          for hex in $(grep -E '^[0-9a-f]{64}$' rootfs-overlay/etc/kpkg/kyanite-release.pub); do
+            printf '302a300506032b6570032100%s' "$hex" | xxd -r -p > pub.der
+            if openssl pkeyutl -verify -pubin -inkey pub.der -keyform DER -rawin \
+                 -in "$tar.sha256" -sigfile "$tar.sha256.sig"; then ok=1; fi
+          done
+          [ "$ok" = 1 ] || { echo "::error::bad release signature"; exit 1; }
+          sha256sum -c "$tar.sha256"
+          cp "$tar" stage/rootfs.tar.xz
+
+      - name: Select packages
+        env:
+          COUNT: ${{ inputs.count || '100' }}
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          python3 tools/compat/select-packages.py --count "$COUNT" --only "$PACKAGES" > stage/packages.txt
+          cat stage/packages.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: stage
+          path: stage/
+
+  test:
+    needs: prepare
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: stage
+          path: stage
+      - name: Install libtalloc
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libtalloc2
+      - name: Test packages
+        run: |
+          chmod +x stage/proot
+          bash tools/compat/test-packages.sh stage/proot stage/rootfs.tar.xz stage/packages.txt ${{ matrix.shard }} 5 results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: results-${{ matrix.shard }}
+          path: results/
+
+  report:
+    needs: test
+    if: always() && needs.test.result != 'skipped'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: results-*
+          path: all
+          merge-multiple: true
+      - name: Summary
+        run: python3 tools/compat/report.py all >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: compatibility-report
+          path: all/

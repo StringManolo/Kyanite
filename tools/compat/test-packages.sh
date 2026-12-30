@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# usage: test-packages.sh PROOT ROOTFS.tar.xz LIST SHARD SHARDS OUTDIR
+# Every package is installed in its own fresh copy of the rootfs, so a broken one cannot affect the next.
+set -u
+PROOT=$(realpath "$1"); TARBALL=$(realpath "$2"); LIST=$(realpath "$3"); SHARD=$4; SHARDS=$5
+mkdir -p "$6/logs"; OUT=$(realpath "$6")
+TSV=$OUT/results-$SHARD.tsv; : > "$TSV"
+TMP=$(mktemp -d); trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
+
+# run a command inside rootfs $1, with a time limit of $2 seconds
+in_root() {
+  timeout -k 10 "$2" env -i HOME=/root USER=root TERM=dumb LANG=C.UTF-8 \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games \
+    "$PROOT" --kill-on-exit --link2symlink -0 -r "$1" -b /dev -b /proc -b /sys -w /root \
+    /bin/sh -c "$3" </dev/null 2>&1
+}
+result() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" | tee -a "$TSV"; }
+
+mkdir "$TMP/base"
+tar -xpf "$TARBALL" -C "$TMP/base" || exit 1
+ok=0
+for try in 1 2 3; do
+  if in_root "$TMP/base" 600 "kpkg update"; then ok=1; break; fi
+  sleep 20
+done
+[ "$ok" = 1 ] || { echo "::error::kpkg update failed"; exit 1; }
+
+case $(uname -m) in
+  x86_64) LDSO=/lib64/ld-linux-x86-64.so.2 ;;
+  aarch64) LDSO=/lib/ld-linux-aarch64.so.1 ;;
+esac
+FATAL='error while loading shared libraries|symbol lookup error|version .GLIBC[A-Z_0-9.]*. not found|Exec format error|bad interpreter|ModuleNotFoundError|Can.t locate [^ ]+ in @INC|Segmentation fault'
+# never start these, not even with --version
+DANGEROUS='^(reboot|halt|poweroff|shutdown|init|telinit|kill|killall|killall5|pkill|skill|snice)$'
+
+i=0
+while read -r pkg; do
+  i=$((i + 1))
+  [ $(( (i - 1) % SHARDS )) -eq "$SHARD" ] || continue
+  R=$TMP/root; log=$OUT/logs/$pkg.log
+  chmod -R u+w "$R" 2>/dev/null; rm -rf "$R"; cp -a "$TMP/base" "$R"
+  echo "::group::$pkg"
+
+  forced=""
+  in_root "$R" 900 "kpkg add $pkg" > "$log"; rc=$?
+  if [ $rc -ne 0 ] && grep -q 'use --force to overwrite' "$log"; then
+    forced=" (--force)"
+    in_root "$R" 900 "kpkg add --force $pkg" >> "$log"; rc=$?
+  fi
+  cat "$log"
+  echo "::endgroup::"
+
+  if grep -qE 'is provided by the base system|is already installed' "$log" && grep -qE "\[=\] $pkg " "$log"; then
+    result "$pkg" BASE "already part of the rootfs, not tested"; continue
+  fi
+  if grep -q "package '$pkg' not found in the index" "$log"; then
+    result "$pkg" NOT_FOUND "not in the index"; continue
+  fi
+  if [ $rc -ne 0 ]; then
+    result "$pkg" INSTALL_FAIL "exit $rc$forced: $(grep -vE '^\s*$' "$log" | tail -1 | tr '\t' ' ' | cut -c1-200)"; continue
+  fi
+
+  # the system itself must survive the install (packages installed with --force replace Rust tools)
+  if ! in_root "$R" 60 'ls / >/dev/null && cat /etc/os-release >/dev/null && echo x | grep -q x && kpkg --version >/dev/null' >> "$log"; then
+    result "$pkg" BREAKS_SYSTEM "basic commands fail after installing$forced"; continue
+  fi
+
+  mapfile -t bins < <(in_root "$R" 60 "kpkg info -L $pkg" | grep -E '^/(usr/)?(s?bin|games)/' | head -8)
+  problem=""; slow=""; ran=0
+  for bin in "${bins[@]}"; do
+    name=${bin##*/}
+    [[ $name =~ $DANGEROUS || ! $name =~ ^[A-Za-z0-9._+[-]+$ ]] && continue
+    host=$R$bin
+    # dynamic ELF: every library must resolve
+    if [ ! -L "$host" ] && [ "$(head -c4 "$host" 2>/dev/null | tr -d '\177')" = ELF ]; then
+      missing=$(in_root "$R" 30 "$LDSO --list '$bin'" | grep 'not found' | head -1)
+      [ -n "$missing" ] && { problem="$bin: $missing"; break; }
+    fi
+    out=$(in_root "$R" 20 "'$bin' --version"); rc=$?
+    printf '\n$ %s --version  -> %s\n%s\n' "$bin" "$rc" "$(head -c 2000 <<<"$out")" >> "$log"
+    ran=$((ran + 1))
+    # a non-zero exit is normal (not every program knows --version); loader errors and crashes are not
+    case $rc in
+      124|137) slow="$bin did not finish in 20 s" ;;
+      126|127|132|134|135|136|139) problem="$bin exit $rc: $(tail -1 <<<"$out")" ;;
+    esac
+    hit=$(grep -E -m1 "$FATAL" <<<"$out") && problem="$bin: $hit"
+    [ -n "$problem" ] && break
+  done
+
+  if [ -n "$problem" ]; then result "$pkg" RUN_FAIL "$(tr '\t' ' ' <<<"$problem" | cut -c1-200)$forced"
+  elif [ $ran -eq 0 ]; then result "$pkg" INSTALLED "no program to run$forced"
+  elif [ -n "$slow" ]; then result "$pkg" REVIEW "$slow$forced"
+  else result "$pkg" OK "$ran program(s) started$forced"
+  fi
+done < "$LIST"
