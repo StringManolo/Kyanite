@@ -22,6 +22,17 @@ in_root() {
     "$PROOT" "${QEMU[@]}" --kill-on-exit --link2symlink -0 -r "$1" -b /dev -b /proc -b /sys -w /root \
     /bin/sh -c "$3" </dev/null 2>&1
 }
+# kpkg add, retried when the download fails on DNS; the retries stay visible in the report
+kpkg_add() {
+  local try rc out
+  for try in 1 2 3; do
+    out=$(in_root "$R" 900 "kpkg add $1"); rc=$?
+    printf '%s\n' "$out" >> "$log"
+    { [ $rc -eq 0 ] || ! grep -q 'Dns Failed' <<<"$out" || [ $try -eq 3 ]; } && return $rc
+    dns=" (DNS retry)"
+    sleep $((try * 10))
+  done
+}
 result() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" | tee -a "$TSV"; }
 
 mkdir "$TMP/base"
@@ -49,12 +60,13 @@ while read -r pkg; do
   chmod -R u+w "$R" 2>/dev/null; rm -rf "$R"; cp -a "$TMP/base" "$R"
   echo "::group::$pkg"
 
-  forced=""
-  in_root "$R" 900 "kpkg add $pkg" > "$log"; rc=$?
+  forced=""; dns=""; : > "$log"
+  kpkg_add "$pkg"; rc=$?
   if [ $rc -ne 0 ] && grep -q 'use --force to overwrite' "$log"; then
     forced=" (--force)"
-    in_root "$R" 900 "kpkg add --force $pkg" >> "$log"; rc=$?
+    kpkg_add "--force $pkg"; rc=$?
   fi
+  forced="$forced$dns"
   cat "$log"
   echo "::endgroup::"
 
@@ -77,15 +89,17 @@ while read -r pkg; do
   problem=""; slow=""; ran=0
   for bin in "${bins[@]}"; do
     name=${bin##*/}
-    [[ $name =~ $DANGEROUS || ! $name =~ ^[A-Za-z0-9._+[-]+$ ]] && continue
+    # fstab-decode runs its argument as a command; dh_* are Debian packaging helpers
+    [[ $name =~ $DANGEROUS || $name = fstab-decode || $name = dh_* || ! $name =~ ^[A-Za-z0-9._+[-]+$ ]] && continue
+    arg=--version; [ "$name" = busybox ] && arg=--help
     host=$R$bin
     # dynamic ELF: every library must resolve
     if [ ! -L "$host" ] && [ "$(head -c4 "$host" 2>/dev/null | tr -d '\177')" = ELF ]; then
       missing=$(in_root "$R" 30 "$LDSO --list '$bin'" | grep 'not found' | head -1)
       [ -n "$missing" ] && { problem="$bin: $missing"; break; }
     fi
-    out=$(in_root "$R" 20 "'$bin' --version"); rc=$?
-    printf '\n$ %s --version  -> %s\n%s\n' "$bin" "$rc" "$(head -c 2000 <<<"$out")" >> "$log"
+    out=$(in_root "$R" 20 "'$bin' $arg"); rc=$?
+    printf '\n$ %s %s  -> %s\n%s\n' "$bin" "$arg" "$rc" "$(head -c 2000 <<<"$out")" >> "$log"
     ran=$((ran + 1))
     # a non-zero exit is normal (not every program knows --version); loader errors and crashes are not
     case $rc in
