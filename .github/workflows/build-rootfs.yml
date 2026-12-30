@@ -573,6 +573,10 @@ jobs:
           chmod 1777 "$ARCH_DIR/tmp"
 
           # /etc/kpkg/assume-installed was written in 7.5 from the packages installed.
+          # KyaniteAuth ships its own adduser: stop kpkg from installing Debian's on top of it
+          if [ -L "$ARCH_DIR/usr/sbin/adduser" ]; then
+            echo adduser >> "$ARCH_DIR/etc/kpkg/assume-installed"
+          fi
 
           # --------------------------------------------------------
           # 7.11a Debian archive keyring (kpkg: firma de repositorios)

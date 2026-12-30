@@ -2637,9 +2637,23 @@ fn run_plan(ctx: &Ctx, idx: &Index, db: &Db, plan: Vec<usize>) -> Res<()> {
     Ok(())
 }
 
+/// PRoot runs every process as its ptrace tracee, so the tracer's name gives it away.
+fn under_proot() -> bool {
+    let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("TracerPid:"))
+        .and_then(|p| fs::read_to_string(format!("/proc/{}/comm", p.trim())).ok())
+        .map_or(false, |c| c.trim().starts_with("proot"))
+}
+
 fn cmd_add(ctx: &Ctx, names: &[String], reinstall: bool) -> Res<()> {
     if names.is_empty() {
         return Err("add: no package given".into());
+    }
+    if names.iter().any(|n| n == "apparmor") && under_proot() {
+        eprintln!("[!] AppArmor needs kernel support and does not work under PRoot.");
+        eprintln!("    To use it, boot Kyanite in QEMU with its own kernel.");
     }
     let _lock = Lock::acquire(ctx)?;
     let idx = load_index(ctx)?;

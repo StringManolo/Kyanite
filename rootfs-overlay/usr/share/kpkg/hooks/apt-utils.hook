@@ -1,0 +1,2 @@
+# Keep kpkg's apt: the apt-utils tools only need libapt-pkg.
+ignore-depends apt
