@@ -8,7 +8,7 @@ on:
       arch:
         description: Architecture
         type: choice
-        options: [x86_64, aarch64]
+        options: [x86_64, aarch64, armv7]
         default: x86_64
       count:
         description: How many packages (by popcon installations)
@@ -91,7 +91,7 @@ jobs:
   test:
     needs: prepare
     runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.arch == 'armv7' && 350 || 120 }}
     strategy:
       fail-fast: false
       matrix:
@@ -102,8 +102,12 @@ jobs:
         with:
           name: stage
           path: stage
-      - name: Install libtalloc
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libtalloc2
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libtalloc2
+          # armv7 is emulated: the x86_64 proot runs every program of the rootfs through qemu-arm
+          if [ "$ARCH" = armv7 ]; then sudo apt-get install -y -qq qemu-user-static; fi
       - name: Test packages
         run: |
           chmod +x stage/proot

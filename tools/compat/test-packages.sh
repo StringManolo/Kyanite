@@ -7,11 +7,19 @@ mkdir -p "$6/logs"; OUT=$(realpath "$6")
 TSV=$OUT/results-$SHARD.tsv; : > "$TSV"
 TMP=$(mktemp -d); trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
 
+# armv7 on another CPU: proot runs the programs through qemu, which is several times slower
+QEMU=(); SLOW=1
+if [ "${ARCH:-}" = armv7 ] && [[ $(uname -m) != arm* ]]; then
+  qemu=$(command -v qemu-arm-static) || { echo "::error::qemu-arm-static is not installed"; exit 1; }
+  QEMU=(-q "$qemu")
+  SLOW=4
+fi
+
 # run a command inside rootfs $1, with a time limit of $2 seconds
 in_root() {
-  timeout -k 10 "$2" env -i HOME=/root USER=root TERM=dumb LANG=C.UTF-8 \
+  timeout -k 10 $(($2 * SLOW)) env -i HOME=/root USER=root TERM=dumb LANG=C.UTF-8 \
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games \
-    "$PROOT" --kill-on-exit --link2symlink -0 -r "$1" -b /dev -b /proc -b /sys -w /root \
+    "$PROOT" "${QEMU[@]}" --kill-on-exit --link2symlink -0 -r "$1" -b /dev -b /proc -b /sys -w /root \
     /bin/sh -c "$3" </dev/null 2>&1
 }
 result() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" | tee -a "$TSV"; }
@@ -25,10 +33,10 @@ for try in 1 2 3; do
 done
 [ "$ok" = 1 ] || { echo "::error::kpkg update failed"; exit 1; }
 
-case $(uname -m) in
-  x86_64) LDSO=/lib64/ld-linux-x86-64.so.2 ;;
-  aarch64) LDSO=/lib/ld-linux-aarch64.so.1 ;;
-esac
+# the dynamic loader of the rootfs, not of the host
+for LDSO in /lib64/ld-linux-x86-64.so.2 /lib/ld-linux-aarch64.so.1 /lib/ld-linux-armhf.so.3; do
+  [ -e "$TMP/base$LDSO" ] || [ -L "$TMP/base$LDSO" ] && break
+done
 FATAL='error while loading shared libraries|symbol lookup error|version .GLIBC[A-Z_0-9.]*. not found|Exec format error|bad interpreter|ModuleNotFoundError|Can.t locate [^ ]+ in @INC|Segmentation fault'
 # never start these, not even with --version
 DANGEROUS='^(reboot|halt|poweroff|shutdown|init|telinit|kill|killall|killall5|pkill|skill|snice)$'
@@ -81,7 +89,7 @@ while read -r pkg; do
     ran=$((ran + 1))
     # a non-zero exit is normal (not every program knows --version); loader errors and crashes are not
     case $rc in
-      124|137) slow="$bin did not finish in 20 s" ;;
+      124|137) slow="$bin did not finish in $((20 * SLOW)) s" ;;
       126|127|132|134|135|136|139) problem="$bin exit $rc: $(tail -1 <<<"$out")" ;;
     esac
     hit=$(grep -E -m1 "$FATAL" <<<"$out") && problem="$bin: $hit"
