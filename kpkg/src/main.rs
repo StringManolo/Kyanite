@@ -2647,13 +2647,27 @@ fn under_proot() -> bool {
         .map_or(false, |c| c.trim().starts_with("proot"))
 }
 
+/// Tells the user up front about packages that cannot work under PRoot.
+/// Lines of proot-limits.tsv: package, symptom (used by the tests), reason, alternative.
+fn warn_proot_limits(ctx: &Ctx, names: &[String]) {
+    let path = ctx.root.join("usr/share/kpkg/proot-limits.tsv");
+    let text = fs::read_to_string(path).unwrap_or_default();
+    for line in text.lines() {
+        if let [pkg, _, reason, alt] = line.split('\t').collect::<Vec<_>>()[..] {
+            if names.iter().any(|n| n == pkg) {
+                eprintln!("[!] {}: {}", pkg, reason);
+                eprintln!("    Alternative: {}", alt);
+            }
+        }
+    }
+}
+
 fn cmd_add(ctx: &Ctx, names: &[String], reinstall: bool) -> Res<()> {
     if names.is_empty() {
         return Err("add: no package given".into());
     }
-    if names.iter().any(|n| n == "apparmor") && under_proot() {
-        eprintln!("[!] AppArmor needs kernel support and does not work under PRoot.");
-        eprintln!("    To use it, boot Kyanite in QEMU with its own kernel.");
+    if under_proot() {
+        warn_proot_limits(ctx, names);
     }
     let _lock = Lock::acquire(ctx)?;
     let idx = load_index(ctx)?;

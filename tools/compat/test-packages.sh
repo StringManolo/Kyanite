@@ -33,10 +33,26 @@ kpkg_add() {
     sleep $((try * 10))
   done
 }
-result() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" | tee -a "$TSV"; }
+result() {
+  local status=$2 detail=$3 p pattern reason alt
+  while IFS=$'\t' read -r p pattern reason alt; do
+    [ "$p" = "$1" ] || continue
+    if [[ $status =~ FAIL$ && $detail =~ $pattern ]]; then
+      status=PROOT_LIMIT; detail="$reason Alternative: $alt"
+    elif [ "$status" = OK ]; then
+      detail="$detail (listed in proot-limits.tsv but passes: review the entry)"
+    fi
+  done < "$LIMITS"
+  printf '%s\t%s\t%s\n' "$1" "$status" "$detail" | tee -a "$TSV"
+}
 
 mkdir "$TMP/base"
 tar -xpf "$TARBALL" -C "$TMP/base" || exit 1
+HERE=$(dirname "$(realpath "${BASH_SOURCE[0]}")"); REPO=$(realpath "$HERE/../..")
+# test the hooks and proot limits of this commit, not only the ones of the last release
+mkdir -p "$TMP/base/usr/share/kpkg"
+cp -a "$REPO/rootfs-overlay/usr/share/kpkg/." "$TMP/base/usr/share/kpkg/"
+LIMITS=$REPO/rootfs-overlay/usr/share/kpkg/proot-limits.tsv
 ok=0
 for try in 1 2 3; do
   if in_root "$TMP/base" 600 "kpkg update"; then ok=1; break; fi
@@ -85,19 +101,26 @@ while read -r pkg; do
     result "$pkg" BREAKS_SYSTEM "basic commands fail after installing$forced"; continue
   fi
 
-  mapfile -t bins < <(in_root "$R" 60 "kpkg info -L $pkg" | grep -E '^/(usr/)?(s?bin|games)/' | head -8)
-  problem=""; slow=""; ran=0
+  mapfile -t bins < <(in_root "$R" 60 "kpkg info -L $pkg" | grep -E '^/(usr/)?(s?bin|games)/' | head -40)
+  problem=""; slow=""; ran=0; warn=""
+
+  # every file of the package: dangling links, missing interpreters, missing libraries
+  in_root "$R" 60 "kpkg info -L $pkg" | grep '^/' > "$TMP/files"
+  python3 "$HERE/check-files.py" "$R" "$TMP/files" > "$TMP/check"
+  problem=$(grep -m1 '^FAIL ' "$TMP/check" | cut -c6-)
+  warn=$(grep -m1 '^WARN ' "$TMP/check" | cut -c6-)
+  while read -r _ elf; do
+    [ -z "$problem" ] || break
+    missing=$(in_root "$R" 30 "$LDSO --list '$elf'" | grep -m1 'not found')
+    [ -n "$missing" ] && problem="$elf: $missing"
+  done < <(grep '^ELF ' "$TMP/check" | head -200)
+  cat "$TMP/check" >> "$log"
   for bin in "${bins[@]}"; do
+    [ -z "$problem" ] || break
     name=${bin##*/}
     # fstab-decode runs its argument as a command; dh_* are Debian packaging helpers
-    [[ $name =~ $DANGEROUS || $name = fstab-decode || $name = dh_* || ! $name =~ ^[A-Za-z0-9._+[-]+$ ]] && continue
+    [[ $name =~ $DANGEROUS || $name = fstab-decode || $name = dh_* || $name = instmodsh || ! $name =~ ^[A-Za-z0-9._+[-]+$ ]] && continue
     arg=--version; [ "$name" = busybox ] && arg=--help
-    host=$R$bin
-    # dynamic ELF: every library must resolve
-    if [ ! -L "$host" ] && [ "$(head -c4 "$host" 2>/dev/null | tr -d '\177')" = ELF ]; then
-      missing=$(in_root "$R" 30 "$LDSO --list '$bin'" | grep 'not found' | head -1)
-      [ -n "$missing" ] && { problem="$bin: $missing"; break; }
-    fi
     out=$(in_root "$R" 20 "'$bin' $arg"); rc=$?
     printf '\n$ %s %s  -> %s\n%s\n' "$bin" "$arg" "$rc" "$(head -c 2000 <<<"$out")" >> "$log"
     ran=$((ran + 1))
@@ -110,7 +133,16 @@ while read -r pkg; do
     [ -n "$problem" ] && break
   done
 
+  # functional test of the package, if there is one
+  if [ -z "$problem" ] && [ -f "$HERE/smoke/$pkg.sh" ]; then
+    out=$(in_root "$R" 60 "$(cat "$HERE/smoke/$pkg.sh")"); rc=$?
+    printf '\n$ smoke test -> %s\n%s\n' "$rc" "$out" >> "$log"
+    [ $rc -eq 0 ] || problem="smoke test exit $rc: $(tail -1 <<<"$out")"
+    ran=$((ran + 1))
+  fi
+
   if [ -n "$problem" ]; then result "$pkg" RUN_FAIL "$(tr '\t' ' ' <<<"$problem" | cut -c1-200)$forced"
+  elif [ -n "$warn" ]; then result "$pkg" REVIEW "$warn$forced"
   elif [ $ran -eq 0 ]; then result "$pkg" INSTALLED "no program to run$forced"
   elif [ -n "$slow" ]; then result "$pkg" REVIEW "$slow$forced"
   else result "$pkg" OK "$ran program(s) started$forced"

@@ -1,0 +1,2 @@
+# logger: bsdutils is Essential in Debian, so it is not declared.
+depends bsdutils

@@ -578,6 +578,9 @@ jobs:
             echo adduser >> "$ARCH_DIR/etc/kpkg/assume-installed"
           fi
 
+          # Kyanite's own base layout replaces Debian's base-files
+          echo base-files >> "$ARCH_DIR/etc/kpkg/assume-installed"
+
           # --------------------------------------------------------
           # 7.11a Debian archive keyring (kpkg: firma de repositorios)
           # --------------------------------------------------------

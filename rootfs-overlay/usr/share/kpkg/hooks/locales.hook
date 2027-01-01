@@ -1,0 +1,2 @@
+# Perl scripts; perl-base is Essential in Debian, so it is not declared.
+depends perl-base

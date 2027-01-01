@@ -10,6 +10,7 @@ VALID = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")  # names come from the network and
 p = argparse.ArgumentParser()
 p.add_argument("--count", type=int, default=100)
 p.add_argument("--only", default="")
+p.add_argument("--extra", default="")
 a = p.parse_args()
 
 if a.only.strip():
@@ -24,6 +25,9 @@ else:
 names = [n for n in names if VALID.match(n)]
 if not a.only.strip():
     names = names[: a.count]
+    if a.extra:
+        with open(a.extra, encoding="utf-8") as fh:
+            names = list(dict.fromkeys(names + fh.read().split()))
 if not names:
     sys.exit("no packages selected")
 print("\n".join(names))

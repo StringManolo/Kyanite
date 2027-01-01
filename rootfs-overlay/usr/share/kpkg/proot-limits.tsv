@@ -1,0 +1,4 @@
+apparmor	aa-exec exit 139	AppArmor needs kernel support, which PRoot cannot provide.	boot Kyanite in QEMU with its own kernel.
+systemd	libsystemd-shared	systemd needs to be PID 1; Kyanite under PRoot does not run it.	boot Kyanite in QEMU with its own kernel.
+systemd-sysv	runlevel	There are no runlevels without an init system.	boot Kyanite in QEMU with its own kernel.
+udev	libsystemd-shared	udev manages kernel devices, which belong to Android under PRoot.	boot Kyanite in QEMU with its own kernel.

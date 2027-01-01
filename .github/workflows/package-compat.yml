@@ -12,7 +12,7 @@ on:
         default: x86_64
       count:
         description: How many packages (by popcon installations)
-        default: "100"
+        default: "500"
       packages:
         description: "Test only these packages (space separated), instead of popcon"
         default: ""
@@ -30,6 +30,9 @@ env:
 jobs:
   prepare:
     runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    outputs:
+      shards: ${{ steps.select.outputs.list }}
+      total: ${{ steps.select.outputs.total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -76,12 +79,17 @@ jobs:
           cp "$tar" stage/rootfs.tar.xz
 
       - name: Select packages
+        id: select
         env:
-          COUNT: ${{ inputs.count || '100' }}
+          COUNT: ${{ inputs.count || '500' }}
           PACKAGES: ${{ inputs.packages }}
         run: |
-          python3 tools/compat/select-packages.py --count "$COUNT" --only "$PACKAGES" > stage/packages.txt
+          python3 tools/compat/select-packages.py --count "$COUNT" --only "$PACKAGES" --extra tools/compat/extra-packages.txt > stage/packages.txt
           cat stage/packages.txt
+          # about 25 packages per shard, at most 40 shards
+          n=$(wc -l < stage/packages.txt); s=$(( (n + 24) / 25 )); [ $s -le 40 ] || s=40
+          echo "total=$s" >> "$GITHUB_OUTPUT"
+          echo "list=[$(seq -s, 0 $((s - 1)))]" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -94,8 +102,9 @@ jobs:
     timeout-minutes: ${{ inputs.arch == 'armv7' && 350 || 120 }}
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix:
-        shard: [0, 1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.prepare.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -111,7 +120,7 @@ jobs:
       - name: Test packages
         run: |
           chmod +x stage/proot
-          bash tools/compat/test-packages.sh stage/proot stage/rootfs.tar.xz stage/packages.txt ${{ matrix.shard }} 5 results
+          bash tools/compat/test-packages.sh stage/proot stage/rootfs.tar.xz stage/packages.txt ${{ matrix.shard }} ${{ needs.prepare.outputs.total }} results
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
