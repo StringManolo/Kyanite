@@ -1,0 +1,3 @@
+# zsh5 starts with #!/bin/zsh
+[post-install]
+symlink ../usr/bin/zsh bin/zsh

@@ -36,6 +36,8 @@ def resolve(path):
 with open(sys.argv[2], encoding="utf-8", errors="replace") as fh:
     files = fh.read().splitlines()
 for f in files:
+    if os.path.basename(f).startswith("dh_"):
+        continue  # debhelper helpers, only used to build Debian packages
     host = resolve(f)
     if host is None:
         # docs and optional pieces may dangle in Debian too: only programs and libraries fail

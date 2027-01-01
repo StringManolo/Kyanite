@@ -1,0 +1,14 @@
+intel-microcode	x86 hardware only, there is nothing to install on ARM
+iucode-tool	x86 hardware only, there is nothing to install on ARM
+i965-va-driver	x86 hardware only, there is nothing to install on ARM
+intel-media-va-driver	x86 hardware only, there is nothing to install on ARM
+xserver-xorg-video-intel	x86 hardware only, there is nothing to install on ARM
+xserver-xorg-video-vesa	x86 hardware only, there is nothing to install on ARM
+xserver-xorg-video-vmware	x86 hardware only, there is nothing to install on ARM
+fwupd-amd64-signed	signed x86 boot/firmware files, not used under PRoot
+shim-helpers-amd64-signed	signed x86 boot/firmware files, not used under PRoot
+mime-support	removed from Debian, use media-types and mailcap
+python3.11	old version, use python3
+python3.11-minimal	old version, use python3-minimal
+perl-modules-5.36	old version, use perl-modules-5.40
+python3-pysimplesoap	removed from Debian, consider python3-zeep

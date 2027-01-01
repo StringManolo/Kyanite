@@ -106,6 +106,22 @@ const PROTECTED_PATHS: &[&str] = &[
     "usr/share/kyanite/MANIFEST",
 ];
 
+/// The rootfs ships bash as a link to brush: the real bash may replace it without --force.
+fn is_brush_shim(path: &Path) -> bool {
+    let is_bash = path.file_name().map_or(false, |n| n == "bash");
+    is_bash && fs::read_link(path).map_or(false, |t| t.file_name().map_or(false, |n| n == "brush"))
+}
+
+/// Why a package is missing from the index, from arch-notes.tsv (package, note).
+fn missing_note(ctx: &Ctx, name: &str) -> String {
+    let text = fs::read_to_string(ctx.root.join("usr/share/kpkg/arch-notes.tsv")).unwrap_or_default();
+    text.lines()
+        .filter_map(|l| l.split_once('\t'))
+        .find(|(p, _)| *p == name)
+        .filter(|(_, note)| !(note.starts_with("x86") && ctx.arch == "amd64"))
+        .map_or(String::new(), |(_, note)| format!(" ({}: {})", ctx.arch, note))
+}
+
 // ============================================================
 // CONTEXTO
 // ============================================================
@@ -2039,7 +2055,7 @@ fn extract_entries<R: Read>(
                 }
                 Some(_) => {}
                 None => {
-                    if !ctx.force && fs::symlink_metadata(&dest).is_ok() {
+                    if !ctx.force && fs::symlink_metadata(&dest).is_ok() && !is_brush_shim(&dest) {
                         return Err(format!(
                             "/{} already exists and is not owned by any package (use --force to overwrite)",
                             rel_str
@@ -2681,7 +2697,7 @@ fn cmd_add(ctx: &Ctx, names: &[String], reinstall: bool) -> Res<()> {
             None => {
                 let provs = idx.candidates(&Dep { name: name.clone(), op: None, ver: None });
                 if provs.is_empty() {
-                    return Err(format!("package '{}' not found in the index", name).into());
+                    return Err(format!("package '{}' not found in the index{}", name, missing_note(ctx, name)).into());
                 }
                 if provs.len() > 1 {
                     let list: Vec<String> = provs.iter().map(|&k| idx.pkgs[k].name.clone()).collect();

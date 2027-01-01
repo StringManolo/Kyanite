@@ -1,0 +1,2 @@
+# Some scripts call awk, which Debian assumes is always there.
+depends mawk

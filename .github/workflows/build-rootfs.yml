@@ -578,6 +578,11 @@ jobs:
             echo adduser >> "$ARCH_DIR/etc/kpkg/assume-installed"
           fi
 
+          # brush answers as bash until the real package is installed
+          mkdir -p "$ARCH_DIR/usr/bin"
+          ln -sfn brush "$ARCH_DIR/bin/bash"
+          ln -sfn ../../bin/brush "$ARCH_DIR/usr/bin/bash"
+
           # Kyanite's own base layout replaces Debian's base-files
           echo base-files >> "$ARCH_DIR/etc/kpkg/assume-installed"
 

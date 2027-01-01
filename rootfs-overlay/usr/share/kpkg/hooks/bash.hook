@@ -1,0 +1,7 @@
+# /bin/bash is a link to brush in the base system: point it at the real bash
+[post-install]
+symlink ../usr/bin/bash bin/bash
+
+[post-remove]
+symlink brush bin/bash
+symlink ../../bin/brush usr/bin/bash

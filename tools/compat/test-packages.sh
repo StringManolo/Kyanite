@@ -52,6 +52,10 @@ HERE=$(dirname "$(realpath "${BASH_SOURCE[0]}")"); REPO=$(realpath "$HERE/../.."
 # test the hooks and proot limits of this commit, not only the ones of the last release
 mkdir -p "$TMP/base/usr/share/kpkg"
 cp -a "$REPO/rootfs-overlay/usr/share/kpkg/." "$TMP/base/usr/share/kpkg/"
+# bash is brush until the real package is installed (same links as build-rootfs.yml)
+[ -e "$TMP/base/bin/bash" ] || ln -s brush "$TMP/base/bin/bash"
+[ -e "$TMP/base/usr/bin/bash" ] || ln -s ../../bin/brush "$TMP/base/usr/bin/bash"
+cp "$REPO/rootfs-overlay/etc/kpkg/ignore-depends" "$TMP/base/etc/kpkg/ignore-depends"
 LIMITS=$REPO/rootfs-overlay/usr/share/kpkg/proot-limits.tsv
 ok=0
 for try in 1 2 3; do
@@ -79,7 +83,9 @@ while read -r pkg; do
   forced=""; dns=""; : > "$log"
   kpkg_add "$pkg"; rc=$?
   if [ $rc -ne 0 ] && grep -q 'use --force to overwrite' "$log"; then
-    forced=" (--force)"
+    # name the first colliding file, so the report shows what is behind the --force
+    clash=$(grep -m1 'use --force to overwrite' "$log" | grep -oE '(^| )/[^ ]+' | head -1 | tr -d ' ')
+    forced=" (--force: ${clash:-unknown})"
     kpkg_add "--force $pkg"; rc=$?
   fi
   forced="$forced$dns"

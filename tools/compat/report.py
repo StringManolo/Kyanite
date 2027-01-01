@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Merge the results-*.tsv files of a directory into a Markdown summary."""
-import collections, glob, sys
+import collections, glob, re, sys
 
 rows = []
 for path in glob.glob(f"{sys.argv[1]}/results-*.tsv"):
@@ -18,8 +18,11 @@ if tested:
     print(f"**{good}/{tested} ({100 * good / tested:.0f}%) of the runnable packages work.**")
 if n["PROOT_LIMIT"]:
     print(f"\n{n['PROOT_LIMIT']} cannot work under PRoot; each one lists its alternative below.")
-forced = sum("(--force)" in r[2] for r in rows)
+clashes = collections.Counter(m.group(1) for r in rows if (m := re.search(r"\(--force: ([^)]+)\)", r[2])))
+forced = sum(clashes.values())
 print(f"\n{len(rows)} packages, {forced} needed --force.\n")
+if clashes:
+    print("Files behind --force: " + ", ".join(f"`{f}` ({c})" for f, c in clashes.most_common(10)) + "\n")
 print(" · ".join(f"{k}: {n[k]}" for k in ORDER if n[k]))
 print("\n| Package | Result | Detail |\n|---|---|---|")
 for pkg, status, detail in sorted(rows, key=lambda r: (ORDER.index(r[1]), r[0])):

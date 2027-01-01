@@ -32,3 +32,5 @@ libpam-runtime
 
 # GNOME icons (optional, saves a lot of space)
 adwaita-icon-theme
+# Kyanite already ships /usr/bin/tar: do not pull Debian's one as a dependency
+tar
