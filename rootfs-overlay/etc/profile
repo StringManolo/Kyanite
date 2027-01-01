@@ -41,6 +41,11 @@ case "$-" in
       kyanite_motd
     fi
 
+    # TAB completion of KyaniteAndroid's "phone" command, in sessions that have it.
+    if [ -x /usr/local/bin/phone ]; then
+      eval "$(phone completion 2>/dev/null)"
+    fi
+
     # Login shells do not read ~/.bashrc by themselves.
     if [ -r "$HOME/.bashrc" ]; then
       . "$HOME/.bashrc"
