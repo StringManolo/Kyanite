@@ -1,0 +1,8 @@
+iproute2	routel	python3
+mesa-vulkan-drivers	mesa-overlay-control.py	python3
+rsync	rrsync	python3
+samba-common-bin	samba-log-parser	python3
+xkbset	xkbset-gui	perl
+x11-xserver-utils	xkeystone	nickle
+binutils	gprofng-display-html	perl
+zstd	zstdless	less

@@ -34,3 +34,7 @@ libpam-runtime
 adwaita-icon-theme
 # Kyanite already ships /usr/bin/tar: do not pull Debian's one as a dependency
 tar
+# Kyanite ships its own user management, pidof and archive keyring
+passwd
+sysvinit-utils
+debian-archive-keyring

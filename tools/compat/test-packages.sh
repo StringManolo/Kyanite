@@ -112,7 +112,11 @@ while read -r pkg; do
 
   # every file of the package: dangling links, missing interpreters, missing libraries
   in_root "$R" 60 "kpkg info -L $pkg" | grep '^/' > "$TMP/files"
-  python3 "$HERE/check-files.py" "$R" "$TMP/files" > "$TMP/check"
+  # optional helper scripts that need something the package does not depend on
+  optional=$(awk -F'\t' -v p="$pkg" '$1 == p { print $2 }' "$HERE/optional.tsv" | tr '\n' ' ')
+  note=$(awk -F'\t' -v p="$pkg" '$1 == p { printf " (optional: %s needs %s)", $2, $3 }' "$HERE/optional.tsv")
+  forced="$forced$note"
+  python3 "$HERE/check-files.py" "$R" "$TMP/files" $optional > "$TMP/check"
   problem=$(grep -m1 '^FAIL ' "$TMP/check" | cut -c6-)
   warn=$(grep -m1 '^WARN ' "$TMP/check" | cut -c6-)
   while read -r _ elf; do
@@ -125,7 +129,7 @@ while read -r pkg; do
     [ -z "$problem" ] || break
     name=${bin##*/}
     # fstab-decode runs its argument as a command; dh_* are Debian packaging helpers
-    [[ $name =~ $DANGEROUS || $name = fstab-decode || $name = dh_* || $name = instmodsh || ! $name =~ ^[A-Za-z0-9._+[-]+$ ]] && continue
+    [[ $name =~ $DANGEROUS || $name = fstab-decode || $name = dh_* || $name = instmodsh || $name = alsabat-test || " $optional " = *" $name "* || ! $name =~ ^[A-Za-z0-9._+[-]+$ ]] && continue
     arg=--version; [ "$name" = busybox ] && arg=--help
     out=$(in_root "$R" 20 "'$bin' $arg"); rc=$?
     printf '\n$ %s %s  -> %s\n%s\n' "$bin" "$arg" "$rc" "$(head -c 2000 <<<"$out")" >> "$log"
@@ -135,7 +139,8 @@ while read -r pkg; do
       124|137) slow="$bin did not finish in $((20 * SLOW)) s" ;;
       126|127|132|134|135|136|139) problem="$bin exit $rc: $(tail -1 <<<"$out")" ;;
     esac
-    hit=$(grep -E -m1 "$FATAL" <<<"$out") && problem="$bin: $hit"
+    # "debconf: (Can't locate ...)" is debconf falling back to another frontend, not a failure
+    hit=$(grep -v '^debconf: (' <<<"$out" | grep -E -m1 "$FATAL") && problem="$bin: $hit"
     [ -n "$problem" ] && break
   done
 

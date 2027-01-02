@@ -1,0 +1,6 @@
+# Debian creates this link with update-alternatives, which kpkg does not run
+[post-install]
+symlink blas/libblas.so.3 usr/lib/${triplet}/libblas.so.3
+
+[post-remove]
+remove usr/lib/${triplet}/libblas.so.3

@@ -1,0 +1,6 @@
+# Debian creates this link with update-alternatives, which kpkg does not run
+[post-install]
+symlink lapack/liblapack.so.3 usr/lib/${triplet}/liblapack.so.3
+
+[post-remove]
+remove usr/lib/${triplet}/liblapack.so.3

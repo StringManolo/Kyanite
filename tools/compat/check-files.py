@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""usage: check-files.py ROOT FILELIST. Prints FAIL/WARN/ELF lines for the files of one package."""
+"""usage: check-files.py ROOT FILELIST [OPTIONAL_PROGRAM...]. Prints FAIL/WARN/ELF lines for the files of one package."""
 import os, re, stat, sys
 
 root = os.path.realpath(sys.argv[1])
@@ -36,7 +36,7 @@ def resolve(path):
 with open(sys.argv[2], encoding="utf-8", errors="replace") as fh:
     files = fh.read().splitlines()
 for f in files:
-    if os.path.basename(f).startswith("dh_"):
+    if os.path.basename(f).startswith("dh_") or os.path.basename(f) in sys.argv[3:]:
         continue  # debhelper helpers, only used to build Debian packages
     host = resolve(f)
     if host is None:
