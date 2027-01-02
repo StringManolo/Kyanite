@@ -144,18 +144,26 @@ while read -r pkg; do
     [ -n "$problem" ] && break
   done
 
-  # functional test of the package, if there is one
+  # functional test: real use of the package, run by bash with a trace that names the failing command.
+  # A "# needs: pkg..." line lists what only the test uses; it is installed after all the other checks.
+  tested=""
   if [ -z "$problem" ] && [ -f "$HERE/smoke/$pkg.sh" ]; then
-    out=$(in_root "$R" 60 "$(cat "$HERE/smoke/$pkg.sh")"); rc=$?
-    printf '\n$ smoke test -> %s\n%s\n' "$rc" "$out" >> "$log"
-    [ $rc -eq 0 ] || problem="smoke test exit $rc: $(tail -1 <<<"$out")"
-    ran=$((ran + 1))
+    for need in $(sed -n 's/^# needs: //p' "$HERE/smoke/$pkg.sh"); do
+      kpkg_add "$need" || kpkg_add "--force $need" || { problem="smoke test: could not install $need"; break; }
+    done
+    if [ -z "$problem" ]; then
+      mkdir -p "$R/tmp/smoke" && cp "$HERE/smoke/$pkg.sh" "$R/tmp/smoke.sh"
+      out=$(in_root "$R" 600 "cd /tmp/smoke && TERM=xterm SHELL=/bin/bash /bin/bash -ex /tmp/smoke.sh"); rc=$?
+      printf '\n$ smoke test -> %s\n%s\n' "$rc" "$out" >> "$log"
+      [ $rc -eq 0 ] || problem="smoke test exit $rc: $(tail -3 <<<"$out" | tr '\n' ' ')"
+      ran=$((ran + 1)); tested=", functional test passed"
+    fi
   fi
 
-  if [ -n "$problem" ]; then result "$pkg" RUN_FAIL "$(tr '\t' ' ' <<<"$problem" | cut -c1-200)$forced"
+  if [ -n "$problem" ]; then result "$pkg" RUN_FAIL "$(tr '\t' ' ' <<<"$problem" | cut -c1-300)$forced"
   elif [ -n "$warn" ]; then result "$pkg" REVIEW "$warn$forced"
   elif [ $ran -eq 0 ]; then result "$pkg" INSTALLED "no program to run$forced"
   elif [ -n "$slow" ]; then result "$pkg" REVIEW "$slow$forced"
-  else result "$pkg" OK "$ran program(s) started$forced"
+  else result "$pkg" OK "$ran program(s) started$tested$forced"
   fi
 done < "$LIST"

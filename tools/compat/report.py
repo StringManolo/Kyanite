@@ -16,10 +16,12 @@ tested = good + n["INSTALL_FAIL"] + n["BREAKS_SYSTEM"] + n["RUN_FAIL"] + n["REVI
 print("## Package compatibility\n")
 if tested:
     print(f"**{good}/{tested} ({100 * good / tested:.0f}%) of the runnable packages work.**")
+print(f"\n{tested} packages passed a functional test; the other OK rows only start their programs.")
 if n["PROOT_LIMIT"]:
     print(f"\n{n['PROOT_LIMIT']} cannot work under PRoot; each one lists its alternative below.")
 clashes = collections.Counter(m.group(1) for r in rows if (m := re.search(r"\(--force: ([^)]+)\)", r[2])))
 forced = sum(clashes.values())
+tested = sum("functional test passed" in r[2] for r in rows)
 print(f"\n{len(rows)} packages, {forced} needed --force.\n")
 if clashes:
     print("Files behind --force: " + ", ".join(f"`{f}` ({c})" for f, c in clashes.most_common(10)) + "\n")

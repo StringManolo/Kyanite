@@ -43,7 +43,9 @@ for f in files:
         # docs and optional pieces may dangle in Debian too: only programs and libraries fail
         level = "FAIL" if BIN.match(f) else "WARN" if ".so" in f else None
         if level:
-            print(f"{level} {f}: missing file or dangling symlink")
+            link = os.path.join(root, f.lstrip("/"))
+            target = f" -> {os.readlink(link)}" if os.path.islink(link) else ""
+            print(f"{level} {f}: missing file or dangling symlink{target}")
         continue
     if not os.path.isfile(host):
         continue
