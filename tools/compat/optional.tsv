@@ -6,3 +6,4 @@ xkbset	xkbset-gui	perl
 x11-xserver-utils	xkeystone	nickle
 binutils	gprofng-display-html	perl
 zstd	zstdless	less
+binutils	gp-display-html	perl

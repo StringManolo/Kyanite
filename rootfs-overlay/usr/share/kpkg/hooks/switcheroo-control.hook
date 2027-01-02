@@ -1,0 +1,2 @@
+# switcherooctl is the main tool of the package and needs Python with GObject.
+depends python3 python3-gi

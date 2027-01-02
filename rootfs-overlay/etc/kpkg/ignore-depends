@@ -38,3 +38,6 @@ tar
 passwd
 sysvinit-utils
 debian-archive-keyring
+# Kyanite ships sed and answers as apt: do not pull Debian's ones as dependencies
+sed
+apt

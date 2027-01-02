@@ -22,8 +22,6 @@ jobs:
       CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS: "-C relocation-model=static -C link-arg=-no-pie"
       CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER: arm-linux-gnueabihf-gcc
       CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUSTFLAGS: "-C relocation-model=static -C link-arg=-no-pie"
-      # KyaniteAuth (login, su, sudo, passwd...): version fija, nunca "latest" (corre como root).
-      KYANITE_AUTH_VERSION: v0.3.0
 
     strategy:
       matrix:
@@ -277,11 +275,11 @@ jobs:
           # 7.1d Install KyaniteAuth (login, su, sudo, visudo, passwd, account tools)
           # --------------------------------------------------------
 
-          echo "Installing KyaniteAuth ${KYANITE_AUTH_VERSION}..."
+          echo "Installing the latest KyaniteAuth release..."
           AUTH_TARGET="${{ matrix.rust_target }}"
           rm -rf kyanite-auth-tmp && mkdir -p kyanite-auth-tmp
 
-          gh release download "$KYANITE_AUTH_VERSION" \
+          gh release download \
             --repo StringManolo/KyaniteAuth \
             --pattern "kyanite-auth-*-${AUTH_TARGET}.tar.gz*" \
             --dir kyanite-auth-tmp
@@ -303,17 +301,17 @@ jobs:
           for b in login su sudo visudo passwd kyanite-account kyanite-firstrun; do
             install -D -m 0755 "kyanite-auth-tmp/extract/usr/bin/$b" "$ARCH_DIR/usr/bin/$b"
           done
-          # useradd, usermod, userdel, groupadd, groupdel, chpasswd: symlinks to kyanite-account
+          # adduser, useradd, usermod, userdel, groupadd, groupdel, chpasswd: symlinks to kyanite-account
           install -d -m 0755 "$ARCH_DIR/usr/sbin"
           cp -a kyanite-auth-tmp/extract/usr/sbin/. "$ARCH_DIR/usr/sbin/"
-          for t in useradd usermod userdel groupadd groupdel chpasswd; do
+          for t in adduser useradd usermod userdel groupadd groupdel chpasswd; do
             [ -L "$ARCH_DIR/usr/sbin/$t" ] || { echo "::error::$t is missing from KyaniteAuth"; exit 1; }
           done
           install -D -m 0440 kyanite-auth-tmp/extract/usr/share/doc/kyanite-auth/sudoers \
             "$ARCH_DIR/etc/sudoers"
           install -d -m 0755 "$ARCH_DIR/etc/sudoers.d" "$ARCH_DIR/run"
           rm -rf kyanite-auth-tmp
-          echo "KyaniteAuth installed"
+          echo "KyaniteAuth installed: $(ls kyanite-auth-tmp/*.tar.gz)"
 
           # --------------------------------------------------------
           # 7.1c Configure Kyanite default editor (kvi)
